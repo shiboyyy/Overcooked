@@ -1,284 +1,249 @@
-# Overcooked · 胡闹厨房（程序设计范式期末项目）
+# Overcooked · 胡闹厨房
 
-基于 **C++ / Cocos2d-x 4.0** 的俯视角厨房协作游戏：在限时厨房里取食材、切配、加热、装盘，
-按订单交付换取分数。选题二「限时餐厅」（参考《胡闹厨房》）。
+Cocos2d-x 4.0 + C++ 实现的俯视角限时厨房游戏，程序设计范式期末小组项目（选题二「限时餐厅」）。
 
-> 本文档面向两类读者：
-> **玩家 / 验收者**看第 1～5 节（怎么跑、怎么玩）；
-> **组员 / 后续维护者**看第 6 节之后（代码结构、约定、协作流程）。
+本文分两部分：
 
----
-
-## 1. 当前进度
-
-| 模块 | 负责人 | 状态 |
-|---|---|---|
-| 公共接口层（编号、玩家、地图、工位类型） | A | ✅ 完成 |
-| 角色移动、碰撞、交互判定、厨房场景 | A | ✅ 完成（绘图暂用色块） |
-| 单元测试（可脱机运行） | A | ✅ 完成，36 项全通过 |
-| 食材状态、切配/加热/装盘、菜谱 | B | ⬜ 未开始 |
-| 订单、计分、关卡流程、界面 | C | 🟡 只交付了接口声明，实现未开始 |
-
-**现在能看到的**：进入游戏后直接显示厨房地图，可以用 WASD 控制厨师走动，
-撞墙和撞工位走不过去，走到工位旁边会黄色高亮（表示能操作）。
-**还不能做的**：拾取食材、加工、交付、订单和计分（等 B 和 C）。
+- **[第一部分 · 给队友](#第一部分--给队友协作说明)**：现在做到哪、每个文件干什么、接下来接哪里。大白话，只陈述事实。
+- **[第二部分 · 项目说明](#第二部分--项目说明)**：面向验收与外部读者的技术说明。
 
 ---
 
-## 2. 运行环境
+# 第一部分 · 给队友（协作说明）
 
-| 需要 | 版本 / 说明 |
+## 1. 现在到哪一步了
+
+| 模块 | 状态 |
 |---|---|
-| Windows | 本项目只在 Windows 上验证过 |
-| Visual Studio | 2022 或 2026（需勾选「使用 C++ 的桌面开发」） |
-| CMake | 3.31 以上；VS 自带的也可以 |
-| Cocos2d-x | **4.0 完整发行包**（含第三方依赖，约 645 MB） |
-| Python | 3.x，**构建时引擎要用它同步资源文件**，缺了会报错 |
-| Git | 任意较新版本 |
+| 公共接口层（编号、玩家、地图、工位类型） | 已完成，在 `develop` 上 |
+| 角色移动、墙体与工位碰撞、交互判定、厨房场景 | 已完成 |
+| 单元测试（不用引擎、不用窗口就能跑） | 已完成，36 项全过 |
+| 食材、加工工位、菜谱 | 还没有 |
+| 订单、计分、关卡流程、界面 | 只有头文件声明，实现还没有 |
 
-**引擎不放仓库**（体积太大），需要自己下载并放到指定位置，见下一节。
+现在启动程序，能看到的画面是：厨房地图画出来了，蓝色圆是人，WASD 能走，撞墙和撞工位走不过去，站在工位旁边会出黄色方框（表示这个工位现在能操作）。左上角一行小字显示当前格子、目标工位、手里拿的东西，是调试用的。
 
----
+还不能做的：捡东西、切、煮、装盘、交单、算分。
 
-## 3. 首次构建步骤
+## 2. 每个文件是干什么的
 
-### 3.1 克隆代码
+### `Interface/` —— 放"类型和声明"，不写实现
+
+| 文件 | 大白话 |
+|---|---|
+| `Ids.h` | 给各种东西发身份证号：玩家几号、地图几号、工位几号、物品几号。所有号都是整数，**0 一律表示"没有"**，空手就是 0。 |
+| `Station.h` | 工位有哪几种：取料口、砧板、炉灶、装盘台、出餐口、垃圾桶。目前只有"类型"这一层。 |
+| `MapDefinition.h` | 一张地图长什么样：多大、哪格是墙、哪格有工位、人从哪出生；还有"第几格"和"屏幕坐标"怎么换算。 |
+| `PlayerTypes.h` | 玩家相关的三个东西：想干什么（按键）、现在什么样（位置/朝向/手上拿的）、以及操作不了时的原因（太远、空手、手上有东西……）。 |
+| `PlayerManager.h` | 管理所有玩家：出生点复位、每帧移动、手上的东西读写、判断能不能操作某个工位。 |
+| `InputMapper.h` | 把键盘按键翻译成"玩家想干什么"。移动是按住一直有效，交互是按一下只算一次。 |
+| `KitchenScene.h` | 厨房这个画面本身。给外面留了四个入口：建场景、挂界面、暂停、读玩家状态。 |
+| `GameSession.h` `OrderSystem.h` `GameUi.h` `GameSnapshot.h` `OrderTypes.h` `LevelConfig.h` | 订单、对局流程、界面的接口声明。 |
+| `OvercookedInterfaces.h` | 总入口，把上面这些汇总 include 一遍，方便一次引入。 |
+
+### `Classes/` —— 真正干活的代码
+
+| 文件 | 大白话 |
+|---|---|
+| `MapDefinition.cpp` | 两张地图的原始数据，用字符画写的（`#` 墙、`B` 砧板、`1` 出生点……），改布局就改字符。 |
+| `PlayerManager.cpp` | 移动、撞墙、朝向、算"旁边是哪个工位"、手上东西的存取。 |
+| `InputMapper.cpp` | 键位表和按键状态。 |
+| `KitchenScene.cpp` | 画地图、画人、画高亮框，每帧驱动一次更新。 |
+| `AppDelegate.cpp` `HelloWorldScene.cpp` | 程序入口和启动场景。**注意 `HelloWorldScene.cpp` 里的 `createScene()` 目前被临时改成直接进厨房**，是为了调试，做菜单时替换掉即可，不影响别的文件。 |
+
+### `tests/` —— 单元测试
+
+`test_player_manager.cpp` 测的是移动、碰撞、交互判定、手上只能拿一件这几条规则。
+`stub/cocos2d.h` 是个只有 `Vec2` 的假引擎，所以跑测试**不需要装引擎、不需要开窗口**。
+怎么跑写在 `tests/README.md` 里，几十毫秒跑完。
+
+## 3. 在自己电脑上跑起来
+
+需要：Visual Studio（2022 或 2026，装 C++ 桌面开发）、CMake、Python 3、Cocos2d-x 4.0 完整包。
+
+**引擎要自己放**，仓库里不带。把 cocos2d-x 4.0 完整包里含 `cocos`、`external`、`cmake` 的那一层整个复制到项目根目录，改名 `cocos2d`。
+
+然后三条命令：
 
 ```cmd
 git clone -b develop https://github.com/shiboyyy/Overcooked.git
 cd Overcooked
-```
 
-开发自己的功能时，从 `develop` 建个人分支：
-
-```cmd
-git switch -c feature/your-module
-```
-
-### 3.2 放置引擎
-
-把 Cocos2d-x 4.0 完整包里**包含 `cocos`、`external`、`cmake`、`CMakeLists.txt` 的那一层目录**
-整体复制到项目根目录，并命名为 `cocos2d`：
-
-```text
-Overcooked\
-├── Classes\
-├── Interface\
-├── Resources\
-├── tests\
-├── cocos2d\          ← 引擎放这里
-│   ├── cocos\
-│   ├── cmake\
-│   ├── external\
-│   └── CMakeLists.txt
-├── CMakeLists.txt
-└── proj.win32\
-```
-
-⚠️ 常见错误：多套一层同名文件夹（`cocos2d\cocos2d-x-4.0\cocos\`），会导致 CMake 找不到引擎。
-
-### 3.3 生成工程并编译
-
-在 **Developer Command Prompt**（或已经把 cmake 加入 PATH 的终端）里执行：
-
-```cmd
 cmake -S . -B win32-build -G "Visual Studio 18 2026" -A Win32 ^
-      -DPYTHON_COMMAND="<你的 python.exe 完整路径>"
-```
+      -DPYTHON_COMMAND="<你电脑上 python.exe 的完整路径>"
 
-> `-G` 后面的名字要和你本机装的 VS 版本对应：
-> VS2022 用 `"Visual Studio 17 2022"`，VS2026 用 `"Visual Studio 18 2026"`。
-> 不确定就跑一次 `cmake --help`，看最下面 Generators 列表里 Visual Studio 那几行。
-
-`-DPYTHON_COMMAND` 这一项**不能省**，否则会在同步资源阶段失败：
-
-```
-'PYTHON_COMMAND-NOTFOUND' 不是内部或外部命令
-error MSB3073 ... 已退出，代码为 9009
-```
-
-Python 路径可以用下面的命令查到：
-
-```cmd
-where python
-```
-
-编译：
-
-```cmd
 cmake --build win32-build --config Debug --target Overcooked --parallel 8
 ```
 
-首次编译会把整个引擎编一遍，耗时较长。出现 `CMake Deprecation Warning`、`LNK4099`
-属正常；若报 `error` 或构建失败，请把完整报错发给组长，**不要修改引擎源码**。
-
-### 3.4 运行
+运行：
 
 ```cmd
 cd win32-build\bin\Overcooked\Debug
 Overcooked.exe
 ```
 
-排查用：找不到 exe 时，在项目根目录执行 `dir /s /b Overcooked.exe`。
+几处容易卡住的地方：
 
-### 3.5 改了文件之后
+- `-G` 后面的名字要和本机 VS 版本对上。VS2022 是 `"Visual Studio 17 2022"`，VS2026 是 `"Visual Studio 18 2026"`。不确定就跑 `cmake --help`，看最下面 Generators 列表。
+- `-DPYTHON_COMMAND` 不能省，省了会在同步资源那一步报 `'PYTHON_COMMAND-NOTFOUND'`。路径用 `where python` 查。
+- 引擎文件夹别多套一层（`cocos2d\cocos2d-x-4.0\cocos\` 是错的）。
+- 新增或删了 `.cpp`、`.h`，要把 cmake 配置那条命令重跑一遍，否则新文件不参与编译。
 
-- 新增/删除 `.cpp`、`.h`：需要**重新执行 3.3 的 cmake 配置命令**，否则新文件不参与编译
-- 只改已有文件内容：直接跑编译命令即可
+## 4. 已经定下来的几条约定
 
----
+这些是全组共用的，写代码时按这个来就不会对不上。
 
-## 4. 操作方式
+1. **命名空间统一 `overcooked`。**
+2. **编号从 1 开始，0 表示"没有"。** 空手 `kNoItem`，没有目标 `kNoStation`。
+3. **`StationKind` 只有一份**，在 `Interface/Station.h`。地图里引用它，不要再定义第二份——两份枚举比较永远不会相等。
+4. **格子坐标** `(col, row)`，左上角 `(0,0)`，col 往右、row 往下。换成屏幕坐标要翻转行号：`pixelX = (col+0.5)*64`，`pixelY = (rows-row-0.5)*64`。不翻转地图会上下颠倒。
+5. **时间单位是秒**，浮点。加工、订单、关卡用同一份时间推进，暂停时一起停。
+6. **同一个物品只有一个编号**，手上和工位上引用的是同一个 `ItemId`，不各存一份副本。
+7. **源文件统一 UTF-8（带 BOM）**，MSVC 已经加了 `/utf-8`。注释写中文，界面上暂时是英文，等文案统一放资源文件再换。
 
-| 按键 | 功能 |
+## 5. 接下来可以从哪儿接
+
+下面这些是还没接的部分，写在这里只是说明位置和入口，具体怎么做按各自模块设计。
+
+**交互动作目前只到"交出去"这一步。** 现在按空格，`KitchenScene::SubmitInteract()` 会算出"哪个玩家、哪个工位、手上是什么"，然后打印一行日志。真正的拿放和加工判断要在这里接上工位的行为，也就是 `Interface/Station.h` 里那个类型的操作入口。
+
+**工位目前只有"类型"，没有"状态"。** `Station.h` 里现在只有 `StationKind` 一个枚举，占用情况和加工进度、剩下的加工状态都还没定义。工位类型、状态、操作入口是同一份定义扩出来的，扩充时直接改这个文件。
+
+**厨房场景给外面留了四个入口**，都在 `KitchenScene.h`：`createWithMap(地图编号)` 建场景、`attachHud(节点)` 把订单栏之类挂进来、`SetPaused(真假)` 暂停、`GetPlayers()` 读玩家状态。界面和流程按这几个入口接。
+
+**玩家的状态是只读的。** `PlayerManager` 里能改的只有手持槽和复位，其他都是只读查询。要加新的修改入口，加在 `PlayerManager` 上，不要在别处直接改 `PlayerState`，否则手上和台面会出现两份同一个物品。
+
+**地图目前两张**，都在 `MapDefinition.cpp`，加图就照现有格式在后面补一段，字符含义在文件开头注释里。
+
+## 6. 分支和提交
+
+当前远程分支：
+
+| 分支 | 状态 |
 |---|---|
-| `W` `A` `S` `D` | 移动（支持斜向） |
-| `空格` | 与前方/身边的工位交互（按一次算一次） |
-| 方向键 + `回车` | 预留：2 号玩家（同屏双人，选做） |
+| `develop` | 公共分支，接口和已有实现都在这里 |
+| `main` | 稳定版，落后于 `develop`，验收前再合 |
+| `feature/player-map` | 角色与地图，已合入 `develop` |
+| `feature/cooking` | 食材与烹饪 |
+| `feature/order-game` | 订单与流程，接口已合入 `develop` |
 
-画面上：**蓝色圆**是厨师，**黄色方框**是当前能操作的工位，
-左上角文字显示当前格子坐标、目标工位编号和手上拿的东西（调试用，正式版会撤掉）。
-
----
-
-## 5. 地图符号
-
-地图用 ASCII 字符画在 `Classes/MapDefinition.cpp` 里，改布局只要改字符：
-
-| 字符 | 含义 | 字符 | 含义 |
-|---|---|---|---|
-| `#` | 墙 | `.` | 地板 |
-| `C` | 取料口 | `B` | 砧板（切配） |
-| `S` | 炉灶（加热） | `P` | 装盘台 |
-| `V` | 出餐口 | `X` | 垃圾桶（清理/丢弃） |
-| `1` | 玩家 1 出生点 | `2` | 玩家 2 出生点 |
-
-每行字符数必须一致，否则地图会错位。
-
----
-
-## 6. 目录结构与文件职责
-
-```text
-Overcooked/
-├── Interface/        公共接口层：只有类型定义和声明，全组共用，不含实现
-├── Classes/          实现层：真正干活的代码
-├── tests/            A 模块的单元测试（不依赖引擎，可单独运行）
-├── Resources/        图片、字体等游戏资源
-├── proj.win32/       Windows 平台入口
-├── cocos2d/          引擎（不纳入版本控制）
-└── CMakeLists.txt    构建脚本，新增源文件要在这里登记
-```
-
-### 6.1 `Interface/` 公共接口
-
-| 文件 | 负责人 | 内容 |
-|---|---|---|
-| `Ids.h` | A | 全组共用的编号类型：玩家、地图、关卡、工位、物品、菜谱、订单、对局。**编号 0 一律表示「没有」**，空手就是 `kNoItem` |
-| `Station.h` | B | 工位类型枚举 `StationKind`（取料/砧板/炉灶/装盘/出餐/垃圾桶），B 在此基础上扩充状态与操作入口 |
-| `MapDefinition.h` | A | 地图数据结构、`GridPos` 格子坐标、`Facing` 朝向、格子与像素的换算规则 |
-| `PlayerTypes.h` | A | `PlayerCommand`（想干什么）、`PlayerState`（现在什么样）、`InteractionTarget`（盯着哪个工位）、操作被拒原因 `PlayerDenialReason` |
-| `PlayerManager.h` | A | 玩家管理员：重置、每帧更新、手持槽读写、能否操作某工位 |
-| `InputMapper.h` | A | 键盘事件转成玩家命令；移动是持续输入，交互是单次动作 |
-| `KitchenScene.h` | A | 厨房场景入口：`createWithMap()`、`attachHud()`、`SetPaused()`、`GetPlayers()` |
-| `LevelConfig.h` `OrderTypes.h` `OrderSystem.h` `GameSession.h` `GameSnapshot.h` `GameUi.h` `OvercookedInterfaces.h` | C | 关卡、订单、对局流程、界面接口。`OvercookedInterfaces.h` 是总入口，把三方接口汇总 include |
-
-### 6.2 `Classes/` 实现
-
-| 文件 | 负责人 | 内容 |
-|---|---|---|
-| `MapDefinition.cpp` | A | 两张原创地图的 ASCII 数据 + 解析；地形、工位编号、朝向自动推断 |
-| `PlayerManager.cpp` | A | 移动、墙体/工位/边界碰撞、朝向更新、交互目标计算、手持槽 |
-| `InputMapper.cpp` | A | 键位表与按键状态，交互键边缘触发 |
-| `KitchenScene.cpp` | A | 绘制地图与角色、高亮目标、每帧驱动更新、自适应缩放 |
-| `AppDelegate.cpp` `HelloWorldScene.cpp` | C（暂由 A 临时改动） | 程序入口与启动场景。目前 `createScene()` 被临时改成直接进厨房，**C 做菜单时请替换** |
-
-### 6.3 `tests/`
-
-`test_player_manager.cpp` + `stub/cocos2d.h`（只提供 `Vec2` 的替身），
-**不需要引擎、不需要窗口**即可运行，详见 `tests/README.md`。
-
----
-
-## 7. 代码约定（新人必读）
-
-1. **命名空间统一 `overcooked`。** 不要新起别的命名空间。
-2. **`StationKind` 只有一份定义**，在 `Interface/Station.h`。地图里引用它，不要另建一份，
-   否则两套枚举比较永远不相等。
-3. **编号从 1 开始，0 表示「没有」。** 空手 = `kNoItem`，没有目标 = `kNoStation`。
-   不要用 `std::optional` 之类的东西表达「空」。
-4. **坐标规则**：格子用 `(col, row)`，左上角是 `(0,0)`，col 向右增、row 向下增。
-   换成 cocos 像素坐标（原点在左下、Y 轴朝上）要翻转行号：
-   ```text
-   pixelX = (col + 0.5) * kTileSize
-   pixelY = (rows - row - 0.5) * kTileSize
-   ```
-   不翻转会导致整张地图上下颠倒。
-5. **时间单位是秒**，浮点数。加工、订单、关卡统一用 C 推过来的同一份有效经过时间，
-   暂停时三者一起停。
-6. **同一个物品只有一个编号。** 角色手上和工位上引用的是同一个 `ItemId`，
-   不要各存一份副本，否则会出现「手上一个、台面又一个」。
-7. **读写分离**：每个模块只管自己的状态。别的模块通过公共入口请求操作、通过只读接口取状态。
-8. **编码**：源文件统一 UTF-8（带 BOM），MSVC 已通过 `/utf-8` 编译选项保证一致。
-   注释用中文，界面文字暂用英文，等界面文案统一存资源文件后再换中文。
-9. 代码风格接近 Google C++ Style：4 空格缩进、`static_cast` 等 C++ 风格转换、适当 `const`。
-
----
-
-## 8. 分工
-
-| 成员 | 负责模块 | 独立验收点 |
-|---|---|---|
-| **A** | 角色移动、碰撞、面向工位的交互判定、拾取/放置接口、两张厨房地图、厨房场景 | 角色能在两张地图移动；一次只拿一件；能对工位发起交互；无法操作时给出原因 |
-| **B** | 食材状态、切配/加热/装盘工位、加热进度与烧焦、清理丢弃、菜谱判定 | 能从取料到完成菜品；至少一道菜组合两种食材，一道菜依次经过两类工位 |
-| **C** | 订单与倒计时、交付匹配与计分、总计时、暂停/重开、关卡选择、结果界面与 HUD | 一局能从菜单开始、交单、结算并重开；暂停后订单和加热计时都不走 |
-
----
-
-## 9. 协作流程
-
-- **分支**：`main` 稳定版，`develop` 公共集成分支，个人用 `feature/xxx`。
-  不要直接往 `main` 提交，不要强推（`git push -f`）。
-- **提交**：改完一小块就提交一次，说明写清楚做了什么，例如
-  `实现角色斜向移动的速度归一化`。**每次提交都会作为个人贡献的依据。**
-- **合并**：在 GitHub 建 Pull Request，目标分支选 `develop`，组员看过再合并。
-- **新增源文件**：把路径加进根目录 `CMakeLists.txt` 的 `GAME_SOURCE`，
-  否则不参与编译，会报链接错误。
-
-常用命令：
+新增工作从 `develop` 拉，做完在 GitHub 上建 Pull Request，**目标分支选 `develop`**（默认是 `main`，注意别点错）。
 
 ```cmd
-git status
-git add Classes/ Interface/
-git commit -m "说明这次改了什么"
-git push
+git switch develop
+git pull
+git switch -c feature/你的模块
 ```
 
----
+GitHub 在国内经常连不上，git 又默认不走代理，可以临时指定：
 
-## 10. 待办
+```cmd
+git -c http.proxy=http://127.0.0.1:7897 -c https.proxy=http://127.0.0.1:7897 pull
+```
 
-- [ ] B：`ActionResult.h`（操作结果与失败原因，A 和 C 都在等）
-- [ ] B：`ItemTypes.h`（物品、餐盘、成菜判定）
-- [ ] B：`Recipe.h`（菜谱定义与查询）
-- [ ] B：`Station.h` 扩充 `StationState` 与工位操作入口
-- [ ] C：`GameSession` / `OrderSystem` / `GameUi` 的实现
-- [ ] C：主菜单、关卡选择、暂停与结算界面，替换 `HelloWorldScene` 里的临时入口
-- [ ] 全组：美术素材（现在全部是色块）、README 补充、项目文档与类图
+端口号看自己代理软件里的设置。
 
 ---
 
-## 11. 关于 AI 生成代码
+# 第二部分 · 项目说明
 
-按课程要求：**凡使用 AI 生成的代码，须提交相关对话记录，并在项目文档中注明对应文件或模块。**
-本项目 A 模块的公共接口（`Ids.h`、`PlayerTypes.h`、`MapDefinition.*`、`PlayerManager.*`、
-`InputMapper.*`、`KitchenScene.*`、`tests/`）在 AI 辅助下完成，
-相关对话记录与文件清单另行归档并在项目文档中登记。负责该模块的成员能解释其中每一处的设计取舍。
+## 1. 概述
 
----
+本项目是一款实时协作烹饪游戏：玩家在俯视角厨房中移动，从取料口获取食材，经切配、加热等工序加工后装盘，按顾客订单在限时内交付得分。目标是在关卡倒计时结束前达到目标分数。
 
-## 12. 参考
+**技术栈**：C++11、Cocos2d-x 4.0、CMake、Visual Studio 2022/2026。
+
+## 2. 架构
+
+代码按「接口层 / 实现层 / 测试」三层组织，接口层只包含类型定义与函数声明，实现层不含对外类型声明，两者通过 CMake 的 include 路径关联。
+
+```
+Interface/   公共接口：编号、数据结构、类声明，供各模块共同引用
+Classes/     实现：地图数据、玩家逻辑、输入映射、场景渲染
+tests/       单元测试：可在无图形环境、无引擎的情况下运行
+```
+
+模块之间遵循读写分离：每个模块维护自身状态，对外只提供「请求操作」的入口和「读取状态」的只读接口，避免同一份数据在多处被直接修改。
+
+## 3. 模块职责
+
+| 模块 | 职责 | 主要类型 |
+|---|---|---|
+| 编号与基础类型 | 统一编号体系与空值语义 | `Ids.h`：`PlayerId`、`StationId`、`ItemId` 等 |
+| 地图 | 地形、工位布置、出生点、坐标换算 | `MapDefinition`、`GridPos`、`Facing`、`TileKind` |
+| 玩家 | 移动、碰撞、朝向、交互目标、手持槽 | `PlayerManager`、`PlayerState`、`PlayerCommand` |
+| 输入 | 设备输入到玩家命令的映射与单次动作边沿检测 | `InputMapper`、`KeyBindings` |
+| 场景 | 地图与角色渲染、逐帧驱动、界面挂载点 | `KitchenScene` |
+| 工位 | 工位类型、占用与加工状态、操作入口 | `StationKind`（`Station.h`） |
+| 订单与流程 | 关卡配置、订单生成与计时、交付匹配、对局阶段 | `GameSession`、`OrderSystem`、`LevelConfig`、`GameSnapshot` |
+
+## 4. 关键设计
+
+**坐标系统。** 逻辑层面使用格子坐标 `(col, row)`，原点在左上，`col` 向右递增、`row` 向下递增；渲染层使用 Cocos2d-x 的像素坐标，原点在左下、Y 轴向上。两者通过 `MapDefinition::CellCenterPixelX/Y` 与 `CellFromPixel` 互相换算，行号在换算时翻转。
+
+**碰撞。** 角色以连续像素坐标移动，每帧的位移按 X、Y 两个轴分别校验目标格是否可行走（`MapDefinition::IsWalkable`：在地图内、地形为地板、格子上无工位）。分轴校验使角色贴墙斜向移动时仍能沿墙滑动，不会整体卡死。
+
+**交互判定。** 交互目标由「角色脚下格子 + 朝向偏移」得出的正面格优先确定，若该格无工位则回退到上下左右四邻搜索。判定结果以 `InteractionTarget` 表示，包含工位编号、所在格与是否在可操作范围内。
+
+**手持槽。** 每名玩家的手持槽只有一个 `ItemId` 字段，该字段同时承载「持有什么」与「是否为空」两种语义，0 表示空手。结构上即排除了同时持有两件物品的可能，不需要额外的运行时校验。
+
+**输入模型。** 移动为持续输入，每帧按当前按键状态合成方向；交互为单次动作，由按键状态机的上升沿产生，读取后立即清除，避免长按触发连续操作。斜向移动对速度分量施加 `1/√2` 归一化，保证斜向速率与轴向一致。
+
+**时间模型。** 全局时间单位为秒，由对局层统一推进并下发有效经过时间；加工进度与订单计时使用同一来源，暂停时同步冻结。
+
+## 5. 构建与运行
+
+环境依赖：Visual Studio（含 C++ 桌面工作负载）、CMake ≥ 3.31、Python 3、Cocos2d-x 4.0 完整发行包。
+
+将 Cocos2d-x 4.0 发行包中包含 `cocos`、`external`、`cmake` 与 `CMakeLists.txt` 的目录整体置于项目根目录并命名为 `cocos2d`（引擎体积较大，不纳入版本控制）。
+
+```cmd
+cmake -S . -B win32-build -G "Visual Studio 18 2026" -A Win32 ^
+      -DPYTHON_COMMAND="<python.exe 路径>"
+cmake --build win32-build --config Debug --target Overcooked --parallel 8
+win32-build\bin\Overcooked\Debug\Overcooked.exe
+```
+
+`-DPYTHON_COMMAND` 用于资源同步脚本，缺失时构建在资源同步阶段中断。生成器名称需与本地 Visual Studio 版本对应。
+
+## 6. 操作
+
+| 输入 | 行为 |
+|---|---|
+| `W` `A` `S` `D` | 移动，支持斜向 |
+| `空格` | 与相邻工位交互，单次触发 |
+| 方向键 · `回车` | 预留：第二玩家 |
+
+## 7. 地图数据格式
+
+地图以等宽字符网格描述，逐行存放在 `Classes/MapDefinition.cpp`，加载时解析为 `MapDefinition`，工位编号按出现顺序在本图内递增分配，工位朝向由相邻可行走位置推断。
+
+| 字符 | 语义 | 字符 | 语义 |
+|---|---|---|---|
+| `#` | 墙体 | `.` | 地面 |
+| `C` | 取料口 | `B` | 砧板 |
+| `S` | 灶台 | `P` | 装盘台 |
+| `V` | 出餐口 | `X` | 弃置桶 |
+| `1` `2` | 玩家出生点 | | |
+
+## 8. 测试
+
+`tests/` 提供脱离引擎的单元测试。`tests/stub/cocos2d.h` 仅实现渲染层坐标类型 `Vec2`，使被测逻辑可在无图形环境下编译运行。
+
+覆盖内容包括：出生点初始化与多地图切换、四方向移动与朝向更新、墙体与地图边界碰撞、交互范围判定、手持槽单件约束、无效输入与空地图等边界情况。
+
+```bash
+g++ -std=c++11 -Wall -Wextra -I tests/stub -I Interface \
+    tests/test_player_manager.cpp Classes/PlayerManager.cpp Classes/MapDefinition.cpp \
+    -o tests/test_player_manager.exe
+./tests/test_player_manager.exe
+```
+
+## 9. 开发状态与后续
+
+已实现角色移动、碰撞、交互判定、地图加载与场景渲染，以及上述模块的公共接口定义。加工工序、菜谱判定、订单与计分、菜单与结算界面尚未实现，对应接口已预留。
+
+## 10. 参考
 
 - 玩法参考：Cooked Over — https://redfeng.itch.io/cooked-over
 - 引擎：Cocos2d-x 4.0 — https://github.com/cocos2d/cocos2d-x/releases/tag/cocos2d-x-4.0
-- 课程项目说明：《2026 年〈程序设计范式〉期末项目说明》，选题二「限时餐厅」
