@@ -1,0 +1,202 @@
+﻿#pragma once
+// =============================================================================
+// MapDefinition.h  —— 厨房地图的"说明书"
+// 负责人：A
+//
+// 一张地图要回答四个问题：
+//   1. 多大？（cols 列 x rows 行）
+//   2. 哪些格子能走、哪些是墙？
+//   3. 哪里有工位？是哪种工位、朝哪边？
+//   4. 玩家从哪里出生？
+//
+// -----------------------------------------------------------------------------
+// 【坐标规则 —— 这条要写进项目文档，答辩会问】
+//
+//   · 格子坐标用 (col, row)，左上角是 (0, 0)
+//   · col 往右增加，row 往下增加（跟看屏幕的习惯一致）
+//   · 地形数据按"行优先"存在一个一维数组里：
+//         第 row 行第 col 列 = tiles[row * cols + col]
+//     为什么要存成一维而不是二维？一维省内存、复制快，
+//     而且换行顺序不会写错（二维数组的 [行][列] 顺序很容易搞反）。
+//   · 每格边长 kTileSize 像素
+//   · 格子中心换成屏幕像素（cocos2d 的原点在左下角，Y 轴朝上）：
+//         pixelX = (col + 0.5) * kTileSize
+//         pixelY = (rows - row - 0.5) * kTileSize
+//     注意 row 必须翻转，因为格子坐标 row 往下增、屏幕 Y 往上增，
+//     不翻转的话整张地图会上下颠倒。
+//
+// -----------------------------------------------------------------------------
+// 【工位算什么】
+//   工位占据的那一格是障碍物，角色走不进去，只能站在相邻格子上操作它。
+//   判定交互时，按"角色面朝方向的相邻格子"去找工位（见 PlayerTypes.h）。
+// =============================================================================
+
+#include <string>
+#include <vector>
+
+#include "Ids.h"
+#include "Station.h"
+
+namespace overcooked {
+
+// -----------------------------------------------------------------------------
+// 一、基本几何类型
+//     （放在本文件里，是因为 PlayerTypes.h 会 include 本文件，两边都能用）
+// -----------------------------------------------------------------------------
+
+// 地面上的某一格
+struct GridPos {
+    int col = 0;
+    int row = 0;
+
+    GridPos() = default;
+    GridPos(int c, int r) : col(c), row(r) {}
+};
+
+// 判断是不是同一格。C++ 不会自动给结构体生成 ==，要自己写。
+inline bool operator==(const GridPos& a, const GridPos& b) {
+    return a.col == b.col && a.row == b.row;
+}
+inline bool operator!=(const GridPos& a, const GridPos& b) {
+    return !(a == b);
+}
+
+// 朝向：只有 4 个方向
+// 为什么不是 8 个？因为交互判定是"我正面那一格是哪个工位"，
+// 斜着的格子不算相邻。所以角色可以斜着走，但"面朝"只有上下左右。
+enum class Facing : std::int32_t {
+    kDown = 0,  // 朝下，相邻格是 (col, row + 1)
+    kLeft,      // 朝左，相邻格是 (col - 1, row)
+    kUp,        // 朝上，相邻格是 (col, row - 1)
+    kRight,     // 朝右，相邻格是 (col + 1, row)
+};
+
+// 朝向 -> 相对自己脚下那一格的偏移量
+inline GridPos FacingOffset(Facing facing) {
+    switch (facing) {
+        case Facing::kUp:    return GridPos(0, -1);
+        case Facing::kDown:  return GridPos(0, 1);
+        case Facing::kLeft:  return GridPos(-1, 0);
+        case Facing::kRight: return GridPos(1, 0);
+    }
+    return GridPos(0, 0);
+}
+
+// -----------------------------------------------------------------------------
+// 二、地形
+// -----------------------------------------------------------------------------
+enum class TileKind : std::int32_t {
+    kFloor = 0,  // 地板，能走
+    kWall  = 1,  // 墙，走不过去
+};
+
+// 每格多少像素。改这个数整张地图一起缩放。
+constexpr float kTileSize = 64.0f;
+
+// -----------------------------------------------------------------------------
+// 三、地图上摆的一个工位
+// -----------------------------------------------------------------------------
+struct StationPlacement {
+    StationId id = kNoStation;                // 在本图内唯一，重开一局也不变
+    StationKind kind = StationKind::kNone;    // 哪种工位（这个类型由 B 定义）
+    GridPos cell;                             // 占在哪一格
+    Facing facing = Facing::kDown;            // 正面朝哪边（主要用于画图）
+
+    // 说明：朝向目前只影响画面表现。交互判定按"上下左右四邻"算，
+    //       不做严格朝向限制——否则玩家会被迫绕来绕去，手感很差。
+    //       如果以后想改成严格朝向，只要在 KitchenScene 的判定里加一个
+    //       facing 比较就行，其他模块不用动。
+};
+
+// -----------------------------------------------------------------------------
+// 四、一张完整的地图
+// -----------------------------------------------------------------------------
+struct MapDefinition {
+    MapId id = kNoMap;
+    std::string name;
+
+    int cols = 0;  // 宽（多少列）
+    int rows = 0;  // 高（多少行）
+
+    // 地形数据。长度必须正好是 cols * rows，否则下面所有查询都会错位。
+    std::vector<TileKind> tiles;
+
+    // 本图所有的工位
+    std::vector<StationPlacement> stations;
+
+    // 出生点。单人只取第 0 个；双人按玩家编号顺序取（选做才用得上）。
+    std::vector<GridPos> spawnPoints;
+
+    // ------- 只读查询（不改地图状态，任何模块都可以调用）-------
+
+    bool IsInside(int col, int row) const {
+        return col >= 0 && col < cols && row >= 0 && row < rows;
+    }
+
+    TileKind TileAt(int col, int row) const {
+        if (!IsInside(col, row)) {
+            return TileKind::kWall;  // 越界当成墙，防止角色走出地图
+        }
+        return tiles[static_cast<std::size_t>(row * cols + col)];
+    }
+
+    // 找这一格上的工位。没有就返回 nullptr。
+    const StationPlacement* FindStationAt(GridPos cell) const {
+        for (const StationPlacement& station : stations) {
+            if (station.cell == cell) {
+                return &station;
+            }
+        }
+        return nullptr;
+    }
+
+    // 按工位编号找。没有就返回 nullptr。
+    const StationPlacement* FindStationById(StationId id) const {
+        for (const StationPlacement& station : stations) {
+            if (station.id == id) {
+                return &station;
+            }
+        }
+        return nullptr;
+    }
+
+    // 这一格能不能站人：地图内 + 是地板 + 上面没有工位
+    bool IsWalkable(int col, int row) const {
+        if (!IsInside(col, row)) {
+            return false;
+        }
+        if (TileAt(col, row) != TileKind::kFloor) {
+            return false;
+        }
+        return FindStationAt(GridPos(col, row)) == nullptr;
+    }
+
+    // ------- 格子 <-> 像素 换算（规则见文件开头的注释）-------
+
+    float CellCenterPixelX(int col) const {
+        return (static_cast<float>(col) + 0.5f) * kTileSize;
+    }
+
+    float CellCenterPixelY(int row) const {
+        return (static_cast<float>(rows - row) - 0.5f) * kTileSize;
+    }
+
+    // 反向换算：像素坐标 -> 在哪一格
+    // 角色是连续移动的，位置落在两格之间，用它求出"脚下是哪一格"。
+    GridPos CellFromPixel(float pixelX, float pixelY) const {
+        const int col = static_cast<int>(pixelX / kTileSize);
+        const int row = rows - 1 - static_cast<int>(pixelY / kTileSize);
+        return GridPos(col, row);
+    }
+};
+
+// -----------------------------------------------------------------------------
+// 五、按编号读取地图
+//     找不到返回 nullptr，调用方一定要判空（别直接解引用，会崩）。
+// -----------------------------------------------------------------------------
+const MapDefinition* GetMapDefinition(MapId id);
+
+// 目前有哪些地图。C 做关卡选择界面时用它列出所有可玩地图。
+std::vector<MapId> ListMapIds();
+
+}  // namespace overcooked
