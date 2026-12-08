@@ -1,4 +1,4 @@
-/****************************************************************************
+﻿/****************************************************************************
  Copyright (c) 2017-2018 Xiamen Yaji Software Co., Ltd.
  
  http://www.cocos2d-x.org
@@ -23,12 +23,21 @@
  ****************************************************************************/
 
 #include "HelloWorldScene.h"
+#include "KitchenScene.h"   // 【A 临时自测用】正式版由 C 的菜单创建厨房场景
 
 USING_NS_CC;
 
 Scene* HelloWorld::createScene()
 {
-    return HelloWorld::create();
+    // ===== 【A 的临时自测入口】=====
+    // 注意：这个文件最终归 C 管。现在直接进厨房，是为了让 A 能调试
+    // 角色移动、碰撞和高亮。等 C 做好主菜单，把下面这行换成菜单流程即可。
+    auto kitchen = overcooked::KitchenScene::createWithMap(1);
+    if (kitchen != nullptr)
+    {
+        return kitchen;
+    }
+    return HelloWorld::create();   // 兜底：厨房建不出来就回默认场景
 }
 
 // Print useful error message instead of segfaulting when files are not there.
