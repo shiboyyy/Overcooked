@@ -43,6 +43,12 @@ if(NOT DEFINED BUILD_ENGINE_DONE) # to test Overcooked into root project
     add_subdirectory(${COCOS2DX_ROOT_PATH}/cocos ${ENGINE_BINARY_PATH}/cocos/core)
 endif()
 
+# 头文件搜索路径：
+#   Interface/ 放公共接口（只有类型声明，全组共用）
+#   Classes/   放实现代码
+include_directories(${CMAKE_CURRENT_SOURCE_DIR}/Interface)
+include_directories(${CMAKE_CURRENT_SOURCE_DIR}/Classes)
+
 # record sources, headers, resources...
 set(GAME_SOURCE)
 set(GAME_HEADER)
@@ -58,6 +64,10 @@ endif()
 list(APPEND GAME_SOURCE
      Classes/AppDelegate.cpp
      Classes/HelloWorldScene.cpp
+     Classes/MapDefinition.cpp
+     Classes/PlayerManager.cpp
+     Classes/InputMapper.cpp
+     Classes/KitchenScene.cpp
      )
 list(APPEND GAME_HEADER
      Classes/AppDelegate.h
@@ -130,6 +140,13 @@ else()
 endif()
 
 target_link_libraries(${APP_NAME} cocos2d)
+
+# 让 MSVC 按 UTF-8 读取源文件。
+# 不加上这个，中文注释和中文提示在中文 Windows 上会被当成 GBK，出现乱码。
+if(MSVC)
+    target_compile_options(${APP_NAME} PRIVATE /utf-8)
+endif()
+
 target_include_directories(${APP_NAME}
         PRIVATE Classes
         PRIVATE ${COCOS2DX_ROOT_PATH}/cocos/audio/include/
