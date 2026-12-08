@@ -1,0 +1,50 @@
+// 声明 GameUi 和 RecipeLookup，用于菜单、订单栏、暂停和结算界面。
+
+#pragma once
+
+#include "LevelConfig.h"  // 菜谱查询使用的 RecipeId 来自 A 的 Ids.h。
+#include <functional>
+#include <vector>
+
+namespace cocos2d {
+class Node;
+}
+
+namespace overcooked {
+
+class GameSession;
+struct GameSnapshot;
+struct RoundResult;
+struct CommandOutcome;
+
+struct RecipeDef;  // B 在 Recipe.h 定义菜谱。
+
+// B 按 RecipeId 返回目录中的菜谱地址，查不到返回 nullptr，C 的订单栏就显示编号。
+using RecipeLookup = std::function<const RecipeDef*(RecipeId)>;
+
+class GameUi {
+public:
+    virtual ~GameUi() = default;
+
+    virtual void showMainMenu() = 0;
+
+    // 选关后请求开局。成功才进厨房，失败留在选关页提示。
+    virtual void showLevelSelect(const std::vector<LevelConfig>& levels,
+                                 GameSession& session) = 0;
+
+    // A 提供挂载节点，节点和 B 的菜谱目录在挂载期间有效。
+    virtual void attachHud(cocos2d::Node& parent, RecipeLookup findRecipe) = 0;
+
+    virtual void refreshHud(const GameSnapshot& state) = 0;
+
+    virtual void showActionFeedback(const CommandOutcome& outcome) = 0;
+
+    virtual void setPauseMenuVisible(bool visible, GameSession& session) = 0;
+
+    virtual void showResult(const RoundResult& result, GameSession& session) = 0;
+
+    // 场景销毁前解除监听，可重复调用。
+    virtual void detachHud() = 0;
+};
+
+}  // namespace overcooked
