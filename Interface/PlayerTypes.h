@@ -141,22 +141,52 @@ struct PlayerState {
     }
 };
 
+// 由 X / Y 分量反推方向。鼠标、触屏摇杆也用它，这样唯一一套方向表示。
+inline MoveDir MoveDirFromAxis(int x, int y) {
+    if (x != 0 && y != 0) {
+        if (y > 0) { return (x > 0) ? MoveDir::kUpRight : MoveDir::kUpLeft; }
+        return (x > 0) ? MoveDir::kDownRight : MoveDir::kDownLeft;
+    }
+    if (y > 0) { return MoveDir::kUp; }
+    if (y < 0) { return MoveDir::kDown; }
+    if (x < 0) { return MoveDir::kLeft; }
+    if (x > 0) { return MoveDir::kRight; }
+    return MoveDir::kNone;
+}
+
 // -----------------------------------------------------------------------------
-// 【下一步会在这里加什么】
+// 五、操作被拒的原因（A 负责“角色侧”那几条）
 //
-//   本文件只放"数据"。真正操作这些数据的接口会放在 KitchenScene / Actor 里：
-//
-//   1. 手持槽的读写入口（B 拿放物品时要改，C 出餐时要读）
-//         ItemId GetHeldItem(PlayerId) const;
-//         void   SetHeldItem(PlayerId, ItemId);      // 只能被"操作成功的那个时刻"调用
-//
-//   2. 能不能操作指定工位的检查（给 B 和 C 用）
-//         bool CanInteractWith(PlayerId, StationId) const;
-//
-//   3. 按出生点重置玩家、清空手持和残留输入（C 开局/重开时调用）
-//         void ResetPlayers(const MapDefinition& map);
-//
-//   这三个接口写完，A 的第一轮就齐了：角色能走、能高亮目标、能交出一条动作。
+//     作业要求“当前无法执行的操作应有明确反馈”。
+//     反馈分两部分：
+//       · 角色侧原因（本枚举，A 提供）：手空、手满、够不着、没有目标……
+//       · 工位侧原因（B 的 ActionResult）：工位已被占用、物品不符、已烧焦……
+//     B 汇总成统一的 ActionResult 时，直接把本枚举当作其中的一个字段即可。
 // -----------------------------------------------------------------------------
+enum class PlayerDenialReason : std::int32_t {
+    kNone = 0,       // 可以操作，没有阻碍
+    kNoPlayer,       // 找不到这个玩家
+    kNoTarget,       // 面前没有工位
+    kOutOfRange,     // 有工位，但不在身边（太远）
+    kHandEmpty,      // 手里是空的，这个工位需要你放东西
+    kHandFull,       // 手里已经拿着东西了，这个工位需要你空手
+    kPaused,         // 对局暂停中，不接受任何操作
+};
+
+// 给界面显示用的名字。
+// 说明：同 StationKindName，暂时用英文，避免不同电脑的源文件编码不一致导致乱码。
+//       等 B 定下界面文字怎么存，再统一改成中文。
+inline const char* PlayerDenialName(PlayerDenialReason reason) {
+    switch (reason) {
+        case PlayerDenialReason::kNone:       return "OK";
+        case PlayerDenialReason::kNoPlayer:   return "No such player";
+        case PlayerDenialReason::kNoTarget:   return "Nothing in front of you";
+        case PlayerDenialReason::kOutOfRange: return "Too far away";
+        case PlayerDenialReason::kHandEmpty:  return "Your hands are empty";
+        case PlayerDenialReason::kHandFull:   return "Your hands are full";
+        case PlayerDenialReason::kPaused:     return "Game is paused";
+    }
+    return "Unknown";
+}
 
 }  // namespace overcooked

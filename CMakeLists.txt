@@ -65,6 +65,9 @@ list(APPEND GAME_SOURCE
      Classes/AppDelegate.cpp
      Classes/HelloWorldScene.cpp
      Classes/MapDefinition.cpp
+     Classes/PlayerManager.cpp
+     Classes/InputMapper.cpp
+     Classes/KitchenScene.cpp
      )
 list(APPEND GAME_HEADER
      Classes/AppDelegate.h
@@ -137,6 +140,13 @@ else()
 endif()
 
 target_link_libraries(${APP_NAME} cocos2d)
+
+# 让 MSVC 按 UTF-8 读取源文件。
+# 不加上这个，中文注释和中文提示在中文 Windows 上会被当成 GBK，出现乱码。
+if(MSVC)
+    target_compile_options(${APP_NAME} PRIVATE /utf-8)
+endif()
+
 target_include_directories(${APP_NAME}
         PRIVATE Classes
         PRIVATE ${COCOS2DX_ROOT_PATH}/cocos/audio/include/
