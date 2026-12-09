@@ -55,15 +55,19 @@ if(APPLE OR WINDOWS)
 endif()
 
 # add cross-platforms source files and header files 
-list(APPEND GAME_SOURCE
-     Classes/AppDelegate.cpp
-     Classes/HelloWorldScene.cpp
-     )
-list(APPEND GAME_HEADER
-     Classes/AppDelegate.h
-     Classes/HelloWorldScene.h
-     )
+# 自动收集游戏源文件
+file(GLOB_RECURSE GAME_CPP_FILES CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/Classes/*.cpp"
+)
 
+# 自动收集游戏头文件
+file(GLOB_RECURSE GAME_H_FILES CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/Classes/*.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Interface/*.h"
+)
+
+list(APPEND GAME_SOURCE ${GAME_CPP_FILES})
+list(APPEND GAME_HEADER ${GAME_H_FILES})
 if(ANDROID)
     # change APP_NAME to the share library name for Android, it's value depend on AndroidManifest.xml
     set(APP_NAME MyGame)
@@ -132,6 +136,7 @@ endif()
 target_link_libraries(${APP_NAME} cocos2d)
 target_include_directories(${APP_NAME}
         PRIVATE Classes
+        PRIVATE Interface
         PRIVATE ${COCOS2DX_ROOT_PATH}/cocos/audio/include/
 )
 
