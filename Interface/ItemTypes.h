@@ -45,8 +45,8 @@ struct ItemState {
 
 // 餐盘内容
 struct PlateContents {
-    std::vector<ItemId> ingredients;
-    std::vector<ItemId> ingredients;
+    ItemId plateId = kNoItem;         // 餐盘编号
+    std::vector<ItemId> ingredients; // 餐盘中的食材编号
 };
 
 // 成菜判定结果
