@@ -31,6 +31,7 @@
 //   判定交互时，按"角色面朝方向的相邻格子"去找工位（见 PlayerTypes.h）。
 // =============================================================================
 
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -184,8 +185,11 @@ struct MapDefinition {
     // 反向换算：像素坐标 -> 在哪一格
     // 角色是连续移动的，位置落在两格之间，用它求出"脚下是哪一格"。
     GridPos CellFromPixel(float pixelX, float pixelY) const {
-        const int col = static_cast<int>(pixelX / kTileSize);
-        const int row = rows - 1 - static_cast<int>(pixelY / kTileSize);
+        // 用 std::floor 而不是直接强转 int：负数强转会向 0 截断，
+        // 例如 -0.5 会变成 0，于是屏幕外一点点的位置被误判成"第 0 格"，
+        // 角色就能钻出地图了。floor(-0.5) = -1，越界能被正确识别。
+        const int col = static_cast<int>(std::floor(pixelX / kTileSize));
+        const int row = rows - 1 - static_cast<int>(std::floor(pixelY / kTileSize));
         return GridPos(col, row);
     }
 };
