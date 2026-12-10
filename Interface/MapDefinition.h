@@ -36,6 +36,7 @@
 #include <vector>
 
 #include "Ids.h"
+#include "ItemTypes.h"  // B 提供 IngredientKind：取料点要说明自己出哪种食材
 #include "Station.h"
 
 namespace overcooked {
@@ -103,6 +104,28 @@ struct StationPlacement {
     GridPos cell;                             // 占在哪一格
     Facing facing = Facing::kDown;            // 正面朝哪边（主要用于画图）
 
+    // ---- 取料点的食材配置 ----
+    // 为什么加这个字段：
+    //   一张图需要好几种食材（面包胚、生菜、番茄、肉饼）。
+    //   如果给每种食材都新造一个工位类型（kCrateBun、kCrateLettuce……），
+    //   工位类型会越加越多，而 B 处理"从取料点拿东西"的逻辑是完全一样的，
+    //   只是出的食材不同。所以保留统一的 kCrate，用这个字段说明它出什么。
+    //
+    // 怎么用（给 B）：玩家从取料点拿东西时，读这个字段，
+    //   调 ItemManager::CreateIngredient(取料点.providesIngredient) 生成物品。
+    //
+    // 其他工位填 IngredientKind::None（默认值），表示这个字段对它没有意义。
+    IngredientKind providesIngredient = IngredientKind::None;
+
+    // 这个工位是不是取料点
+    bool IsCrate() const { return kind == StationKind::kCrate; }
+
+    // 取料点有没有配置食材；不是取料点或没配置都返回 false。
+    // 地图加载完可以拿它检查一遍：取料点必须配置，否则玩家站上去拿不到东西。
+    bool ProvidesIngredient() const {
+        return IsCrate() && providesIngredient != IngredientKind::None;
+    }
+
     // 说明：朝向目前只影响画面表现。交互判定按"上下左右四邻"算，
     //       不做严格朝向限制——否则玩家会被迫绕来绕去，手感很差。
     //       如果以后想改成严格朝向，只要在 KitchenScene 的判定里加一个
@@ -159,6 +182,28 @@ struct MapDefinition {
             }
         }
         return nullptr;
+    }
+
+    // 找出所有取料点。给 B 初始化用：开局时按这张表知道每个取料点出什么食材。
+    std::vector<const StationPlacement*> FindCrates() const {
+        std::vector<const StationPlacement*> crates;
+        for (const StationPlacement& station : stations) {
+            if (station.kind == StationKind::kCrate) {
+                crates.push_back(&station);
+            }
+        }
+        return crates;
+    }
+
+    // 检查取料点是否都配置了食材。返回 false 表示有取料点会拿不出东西。
+    bool AllCratesConfigured() const {
+        for (const StationPlacement& station : stations) {
+            if (station.kind == StationKind::kCrate &&
+                station.providesIngredient == IngredientKind::None) {
+                return false;
+            }
+        }
+        return true;
     }
 
     // 这一格能不能站人：地图内 + 是地板 + 上面没有工位
