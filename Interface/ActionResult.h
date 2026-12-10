@@ -4,38 +4,38 @@
 
 namespace overcooked {
 
-    // ÎïÆ·¡¢¹¤Î»¼°ÓÎÏ·²Ù×÷Ê§°ÜÔ­Òò
+    // ç‰©å“ã€å·¥ä½åŠæ¸¸æˆæ“ä½œå¤±è´¥åŸå› 
     enum class ActionDenialReason {
-        kNone = 0,          // ÎŞ´íÎó
-        kInvalidItem,       // ÎïÆ·²»´æÔÚ
-        kInvalidStation,    // ¹¤Î»²»´æÔÚ
-        kStationOccupied,   // ¹¤Î»ÒÑ±»Õ¼ÓÃ
-        kStationEmpty,      // ¹¤Î»ÉÏÃ»ÓĞÎïÆ·
-        kWrongItem,         // ÎïÆ·ÀàĞÍ²»·ûºÏÒªÇó
-        kWrongIngredient,   // Ê³²ÄÖÖÀà²»·ûºÏÒªÇó
-        kAlreadyChopped,    // Ê³²ÄÒÑ¾­ÇĞÅä
-        kAlreadyCooked,     // Ê³²ÄÒÑ¾­¼åÊì
-        kProcessing,        // Ê³²ÄÕıÔÚ¼Ó¹¤
-        kBurnt,             // Ê³²Ä»ò²ËÆ·ÒÑ¾­ÉÕ½¹
-        kPlateFull,         // ²ÍÅÌÒÑÂú
-        kDuplicateIngredient, // ²ÍÅÌÖĞÒÑÓĞÍ¬ÀàÊ³²Ä
-        kDishIncomplete,    // ²ËÆ·ÉĞÎ´Íê³É
-        kWrongOrder,        // ²ËÆ·Óë¶©µ¥²»Æ¥Åä
-        kOrderExpired,      // ¶©µ¥ÒÑ¾­¹ıÆÚ
-        kConsumeFailed,     // ÇåÅÌÊ§°Ü
-        kItemLimitReached,  // ´ïµ½ÎïÆ·±àºÅÉÏÏŞ
-        kGameNotRunning     // ÓÎÏ·Î´´¦ÓÚÔËĞĞ×´Ì¬
+        kNone = 0,          // æ— é”™è¯¯
+        kInvalidItem,       // ç‰©å“ä¸å­˜åœ¨
+        kInvalidStation,    // å·¥ä½ä¸å­˜åœ¨
+        kStationOccupied,   // å·¥ä½å·²è¢«å ç”¨
+        kStationEmpty,      // å·¥ä½ä¸Šæ²¡æœ‰ç‰©å“
+        kWrongItem,         // ç‰©å“ç±»å‹ä¸ç¬¦åˆè¦æ±‚
+        kWrongIngredient,   // é£Ÿæç§ç±»ä¸ç¬¦åˆè¦æ±‚
+        kAlreadyChopped,    // é£Ÿæå·²ç»åˆ‡é…
+        kAlreadyCooked,     // é£Ÿæå·²ç»ç…ç†Ÿ
+        kProcessing,        // é£Ÿææ­£åœ¨åŠ å·¥
+        kBurnt,             // é£Ÿææˆ–èœå“å·²ç»çƒ§ç„¦
+        kPlateFull,         // é¤ç›˜å·²æ»¡
+        kDuplicateIngredient, // é¤ç›˜ä¸­å·²æœ‰åŒç±»é£Ÿæ
+        kDishIncomplete,    // èœå“å°šæœªå®Œæˆ
+        kWrongOrder,        // èœå“ä¸è®¢å•ä¸åŒ¹é…
+        kOrderExpired,      // è®¢å•å·²ç»è¿‡æœŸ
+        kConsumeFailed,     // æ¸…ç›˜å¤±è´¥
+        kItemLimitReached,  // è¾¾åˆ°ç‰©å“ç¼–å·ä¸Šé™
+        kGameNotRunning     // æ¸¸æˆæœªå¤„äºè¿è¡ŒçŠ¶æ€
     };
 
-    // Í³Ò»²Ù×÷½á¹û
+    // ç»Ÿä¸€æ“ä½œç»“æœ
     struct ActionResult {
         bool success = false;
 
-        // Íæ¼Ò²àÊ§°ÜÔ­Òò£¬ÓÉ A Ìá¹©
+        // ç©å®¶ä¾§å¤±è´¥åŸå› ï¼Œç”± A æä¾›
         PlayerDenialReason playerReason =
             PlayerDenialReason::kNone;
 
-        // ÆäËû²Ù×÷Ê§°ÜÔ­Òò
+        // å…¶ä»–æ“ä½œå¤±è´¥åŸå› 
         ActionDenialReason actionReason =
             ActionDenialReason::kNone;
     };
