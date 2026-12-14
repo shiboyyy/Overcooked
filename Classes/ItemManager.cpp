@@ -1,12 +1,12 @@
 /**
- * 文件名称：ItemManager.cpp
- * 文件功能：实现 ItemManager 类中的各项物品管理功能。
- * 使用哈希表统一存储和管理游戏中的食材与餐盘，
- * 实现物品编号分配、创建、查询、删除及系统重置，
- * 同时处理食材的切配、煎熟、烧焦等状态转换，
- * 并判断食材是否满足装盘条件。
+ * 文件名称：ItemManagerTest.cpp
+ * 文件功能：对物品管理模块进行独立功能测试。
+ * 包含物品基础管理、食材状态转换和餐盘管理测试，
+ * 验证正常操作、非法操作及关联数据的一致性，
+ * 并自动统计各项测试的通过与失败情况。
  */
 #include "ItemManager.h"
+#include <algorithm>
 
 namespace overcooked {
 
@@ -60,6 +60,7 @@ namespace overcooked {
             return kNoItem;
         }
 
+        // 创建餐盘物品
         ItemState item;
 
         item.id = id;
@@ -67,6 +68,13 @@ namespace overcooked {
         item.ingredient = IngredientKind::None;
 
         items.emplace(id, item);
+
+        // 创建餐盘内容
+        PlateContents contents;
+
+        contents.plateId = id;
+
+        plates.emplace(id, contents);
 
         return id;
     }
@@ -90,16 +98,57 @@ namespace overcooked {
         return &it->second;
     }
 
-    // 删除物品
+    // 删除物品及其关联数据
     bool ItemManager::RemoveItem(ItemId id)
     {
-        return items.erase(id) > 0;
+        auto it = items.find(id);
+
+        if (it == items.end())
+        {
+            return false;
+        }
+
+        // 如果删除的是餐盘
+        if (it->second.kind == ItemKind::Plate)
+        {
+            // 先清除餐盘中的食材
+            if (!ClearPlate(id))
+            {
+                return false;
+            }
+
+            // 删除餐盘内容记录
+            plates.erase(id);
+        }
+        else
+        {
+            // 如果删除的是食材
+            // 同时移除餐盘中的对应编号
+            for (auto& entry : plates)
+            {
+                auto& ingredients = entry.second.ingredients;
+
+                ingredients.erase(
+                    std::remove(
+                        ingredients.begin(),
+                        ingredients.end(),
+                        id),
+                    ingredients.end());
+            }
+        }
+
+        // 删除物品本身
+        items.erase(id);
+
+        return true;
     }
 
     // 重置物品管理系统
     void ItemManager::Reset()
     {
         items.clear();
+
+        plates.clear();
 
         nextItemId = kMinItemId;
     }
@@ -124,6 +173,15 @@ namespace overcooked {
         {
             result.actionReason =
                 ActionDenialReason::kWrongItem;
+            return result;
+        }
+
+        // 已经装盘的食材不能继续单独加工
+        if (IsIngredientInPlate(id))
+        {
+            result.actionReason =
+                ActionDenialReason::kWrongItem;
+
             return result;
         }
 
@@ -169,6 +227,15 @@ namespace overcooked {
         {
             result.actionReason =
                 ActionDenialReason::kWrongItem;
+            return result;
+        }
+
+        // 已经装盘的食材不能继续单独加工
+        if (IsIngredientInPlate(id))
+        {
+            result.actionReason =
+                ActionDenialReason::kWrongItem;
+
             return result;
         }
 
@@ -219,6 +286,15 @@ namespace overcooked {
         {
             result.actionReason =
                 ActionDenialReason::kWrongItem;
+            return result;
+        }
+
+        // 已经装盘的食材不能继续单独加工
+        if (IsIngredientInPlate(id))
+        {
+            result.actionReason =
+                ActionDenialReason::kWrongItem;
+
             return result;
         }
 
@@ -287,4 +363,178 @@ namespace overcooked {
         }
     }
 
+    // 查询餐盘内容
+    const PlateContents* ItemManager::GetPlateContents(
+        ItemId plateId) const
+    {
+        auto it = plates.find(plateId);
+
+        if (it == plates.end())
+        {
+            return nullptr;
+        }
+
+        return &it->second;
+    }
+
+    // 判断食材是否已经装盘
+    bool ItemManager::IsIngredientInPlate(
+        ItemId ingredientId) const
+    {
+        // 遍历所有餐盘
+        for (const auto& entry : plates)
+        {
+            const auto& ingredients =
+                entry.second.ingredients;
+
+            // 遍历当前餐盘中的食材
+            for (size_t i = 0; i < ingredients.size(); i++)
+            {
+                if (ingredients[i] == ingredientId)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    // 将食材放入指定餐盘
+    ActionResult ItemManager::AddIngredientToPlate(ItemId plateId, ItemId ingredientId)
+    {
+        ActionResult result;
+
+        const ItemState* plate = GetItem(plateId);
+
+        const ItemState* ingredient = GetItem(ingredientId);
+
+        // 判断两个物品是否存在
+        if (plate == nullptr || ingredient == nullptr)
+        {
+            result.actionReason =
+                ActionDenialReason::kInvalidItem;
+            return result;
+        }
+
+        // 判断物品类型是否正确
+        if (plate->kind != ItemKind::Plate || ingredient->kind != ItemKind::Ingredient)
+        {
+            result.actionReason =
+                ActionDenialReason::kWrongItem;
+            return result;
+        }
+
+        // 查找餐盘内容
+        auto it = plates.find(plateId);
+
+        if (it == plates.end())
+        {
+            result.actionReason =
+                ActionDenialReason::kInvalidItem;
+            return result;
+        }
+
+        // 防止同一个食材重复装盘
+        if (IsIngredientInPlate(ingredientId))
+        {
+            result.actionReason =
+                ActionDenialReason::kDuplicateIngredient;
+            return result;
+        }
+
+        // 烧焦食材不能装盘
+        if (ingredient->heatState == HeatState::Burnt)
+        {
+            result.actionReason =
+                ActionDenialReason::kBurnt;
+            return result;
+        }
+
+        // 判断食材是否加工完成
+        if (!IsIngredientReady(ingredientId))
+        {
+            result.actionReason =
+                ActionDenialReason::kDishIncomplete;
+            return result;
+        }
+
+        PlateContents& contents = it->second;
+
+        // 一个餐盘最多容纳四种食材
+        if (contents.ingredients.size() >= 4)
+        {
+            result.actionReason =
+                ActionDenialReason::kPlateFull;
+            return result;
+        }
+
+        // 防止同类食材重复装盘
+        for (size_t i = 0; i < contents.ingredients.size(); i++)
+        {
+            const ItemState* existing =
+                GetItem(contents.ingredients[i]);
+
+            if (existing != nullptr &&
+                existing->ingredient == ingredient->ingredient)
+            {
+                result.actionReason =
+                    ActionDenialReason::kDuplicateIngredient;
+                return result;
+            }
+        }
+
+        // 将食材编号加入餐盘
+        contents.ingredients.push_back(ingredientId);
+
+        result.success = true;
+
+        return result;
+    }
+
+    // 清空餐盘中的食材，保留餐盘
+    bool ItemManager::ClearPlate(ItemId plateId)
+    {
+        const ItemState* plate = GetItem(plateId);
+
+        // 判断餐盘是否存在且类型正确
+        if (plate == nullptr ||
+            plate->kind != ItemKind::Plate)
+        {
+            return false;
+        }
+
+        auto it = plates.find(plateId);
+
+        if (it == plates.end())
+        {
+            return false;
+        }
+
+        PlateContents& contents = it->second;
+
+        // 先检查所有食材是否有效
+        for (size_t i = 0; i < contents.ingredients.size(); i++)
+        {
+            const ItemState* item =
+                GetItem(contents.ingredients[i]);
+
+            if (item == nullptr ||
+                item->kind != ItemKind::Ingredient)
+            {
+                return false;
+            }
+        }
+
+        // 删除餐盘中的所有食材对象
+        for (size_t i = 0; i < contents.ingredients.size(); i++)
+        {
+            items.erase(contents.ingredients[i]);
+        }
+
+        // 清空餐盘中的食材编号
+        contents.ingredients.clear();
+
+        return true;
+    }
 } // namespace overcooked

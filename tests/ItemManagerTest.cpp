@@ -1,8 +1,8 @@
 /**
- * ÎÄ¼şÃû³Æ£ºItemManagerTest.cpp
- * ÎÄ¼ş¹¦ÄÜ£º¶ÔÎïÆ·¹ÜÀíÄ£¿é½øĞĞ¶ÀÁ¢¹¦ÄÜ²âÊÔ¡£
- * Ö÷ÒªÑéÖ¤ÎïÆ·´´½¨¡¢±àºÅ·ÖÅä¡¢²éÑ¯¡¢É¾³ı¡¢
- * Ê³²Ä¼Ó¹¤¡¢×´Ì¬×ª»»¼°ÏµÍ³ÖØÖÃµÈ¹¦ÄÜµÄÕıÈ·ĞÔ¡£
+ *  Ä¼    Æ£ ItemManagerTest.cpp
+ *  Ä¼    Ü£     Æ·    Ä£    Ğ¶      Ü²  Ô¡ 
+ *   Òª  Ö¤  Æ·        Å·  ä¡¢  Ñ¯  É¾    
+ * Ê³ Ä¼Ó¹   ×´Ì¬×ª    ÏµÍ³   ÃµÈ¹  Üµ   È· Ô¡ 
  */
 
 #include <iostream>
@@ -12,11 +12,11 @@
 using namespace std;
 using namespace overcooked;
 
-// ¼ÇÂ¼²âÊÔ½á¹û
+//   Â¼   Ô½  
 int passed = 0;
 int failed = 0;
 
-// ¼ì²é²âÊÔ½á¹û
+//      Ô½  
 void Check(bool condition, const string& name)
 {
     if (condition)
@@ -37,7 +37,7 @@ int main()
 
     cout << "===== ItemManager Test =====" << endl;
 
-    // µÚÒ»²¿·Ö£ºÎïÆ·»ù´¡¹ÜÀí
+    //   Ò»   Ö£   Æ·        
 
     ItemId bun = manager.CreateIngredient(
         IngredientKind::Bun);
@@ -94,7 +94,7 @@ int main()
     Check(newItem == temp + 1,
         "T07 Unique item ID");
 
-    // µÚ¶ş²¿·Ö£ºÊ³²ÄÇĞÅä
+    //  Ú¶    Ö£ Ê³      
 
     Check(manager.IsIngredientReady(bun),
         "T08 Bun is ready");
@@ -133,7 +133,7 @@ int main()
         ActionDenialReason::kWrongIngredient,
         "T12 Reject chopping bun");
 
-    // µÚÈı²¿·Ö£ºÊ³²Ä¼ÓÈÈ
+    //        Ö£ Ê³ Ä¼   
 
     bool pattyBefore = manager.IsIngredientReady(patty);
 
@@ -201,7 +201,7 @@ int main()
         ActionDenialReason::kInvalidItem,
         "T19 Reject invalid item");
 
-    // µÚËÄ²¿·Ö£ºÏµÍ³ÖØÖÃ
+    //    Ä²  Ö£ ÏµÍ³    
 
     manager.Reset();
 
@@ -217,9 +217,277 @@ int main()
         IngredientKind::Bun);
 
     Check(empty && resetItem == kMinItemId,
-        "T20 Reset manager");
+      "T20 Reset manager");
 
-    // Êä³ö²âÊÔ½á¹û
+// ===== ç¬¬äº”éƒ¨åˆ†ï¼šé¤ç›˜ç®¡ç†æµ‹è¯• =====
+
+// æ¸…ç©ºä¹‹å‰æµ‹è¯•äº§ç”Ÿçš„æ•°æ®
+manager.Reset();
+
+// åˆ›å»ºä¸¤ä¸ªé¤ç›˜
+ItemId plateA = manager.CreatePlate();
+ItemId plateB = manager.CreatePlate();
+
+// åˆ›å»ºæµ‹è¯•æ‰€éœ€çš„é£Ÿæ
+ItemId bunA = manager.CreateIngredient(
+    IngredientKind::Bun);
+
+ItemId bunB = manager.CreateIngredient(
+    IngredientKind::Bun);
+
+ItemId lettuceA = manager.CreateIngredient(
+    IngredientKind::Lettuce);
+
+ItemId tomatoA = manager.CreateIngredient(
+    IngredientKind::Tomato);
+
+ItemId pattyA = manager.CreateIngredient(
+    IngredientKind::Patty);
+
+ItemId burntPatty = manager.CreateIngredient(
+    IngredientKind::Patty);
+
+// T21 åˆ›å»ºç©ºé¤ç›˜
+const PlateContents* contents =
+    manager.GetPlateContents(plateA);
+
+Check(contents != nullptr &&
+      contents->plateId == plateA &&
+      contents->ingredients.empty(),
+      "T21 Create empty plate");
+
+// T22 æ­£å¸¸è£…å…¥é¢åŒ…èƒš
+result = manager.AddIngredientToPlate(plateA, bunA);
+
+contents = manager.GetPlateContents(plateA);
+
+Check(result.success &&
+      contents != nullptr &&
+      contents->ingredients.size() == 1 &&
+      contents->ingredients[0] == bunA &&
+      manager.HasItem(bunA) &&
+      manager.IsIngredientInPlate(bunA),
+      "T22 Add bun to plate");
+
+// T23 æ‹’ç»æœªåˆ‡é…çš„ç”Ÿèœ
+result = manager.AddIngredientToPlate(
+    plateA, lettuceA);
+
+Check(!result.success &&
+      result.actionReason ==
+      ActionDenialReason::kDishIncomplete &&
+      !manager.IsIngredientInPlate(lettuceA),
+      "T23 Reject raw lettuce");
+
+// T24 è£…å…¥å·²åˆ‡é…çš„ç”Ÿèœ
+manager.ChopIngredient(lettuceA);
+
+result = manager.AddIngredientToPlate(
+    plateA, lettuceA);
+
+Check(result.success &&
+      manager.IsIngredientInPlate(lettuceA),
+      "T24 Add chopped lettuce");
+
+// T25 æ‹’ç»æœªç…ç†Ÿçš„è‚‰é¥¼
+result = manager.AddIngredientToPlate(
+    plateA, pattyA);
+
+Check(!result.success &&
+      result.actionReason ==
+      ActionDenialReason::kDishIncomplete &&
+      !manager.IsIngredientInPlate(pattyA),
+      "T25 Reject raw patty");
+
+// T26 æ‹’ç»çƒ§ç„¦çš„è‚‰é¥¼
+manager.CookIngredient(burntPatty);
+manager.BurnIngredient(burntPatty);
+
+result = manager.AddIngredientToPlate(
+    plateA, burntPatty);
+
+Check(!result.success &&
+      result.actionReason ==
+      ActionDenialReason::kBurnt &&
+      !manager.IsIngredientInPlate(burntPatty),
+      "T26 Reject burnt patty");
+
+// T27 æ‹’ç»é‡å¤è£…å…¥åŒä¸€ä¸ªé£Ÿæ
+result = manager.AddIngredientToPlate(
+    plateA, bunA);
+
+Check(!result.success &&
+      result.actionReason ==
+      ActionDenialReason::kDuplicateIngredient,
+      "T27 Reject repeated item");
+
+// T28 æ‹’ç»åŒç±»é£Ÿæé‡å¤è£…ç›˜
+result = manager.AddIngredientToPlate(
+    plateA, bunB);
+
+Check(!result.success &&
+      result.actionReason ==
+      ActionDenialReason::kDuplicateIngredient &&
+      !manager.IsIngredientInPlate(bunB),
+      "T28 Reject duplicate ingredient type");
+
+// T29 æ‹’ç»åŒä¸€é£Ÿæè£…å…¥ä¸åŒé¤ç›˜
+result = manager.AddIngredientToPlate(
+    plateB, bunA);
+
+contents = manager.GetPlateContents(plateB);
+
+Check(!result.success &&
+      result.actionReason ==
+      ActionDenialReason::kDuplicateIngredient &&
+      contents != nullptr &&
+      contents->ingredients.empty(),
+      "T29 Reject item in another plate");
+
+// T30 æˆåŠŸç»„è£…å››ç§é£Ÿæ
+manager.ChopIngredient(tomatoA);
+manager.CookIngredient(pattyA);
+
+ActionResult tomatoResult =
+    manager.AddIngredientToPlate(plateA, tomatoA);
+
+ActionResult pattyResult =
+    manager.AddIngredientToPlate(plateA, pattyA);
+
+contents = manager.GetPlateContents(plateA);
+
+Check(tomatoResult.success &&
+      pattyResult.success &&
+      contents != nullptr &&
+      contents->ingredients.size() == 4 &&
+      contents->ingredients[0] == bunA &&
+      contents->ingredients[1] == lettuceA &&
+      contents->ingredients[2] == tomatoA &&
+      contents->ingredients[3] == pattyA,
+      "T30 Assemble four ingredients");
+
+// T31 æ‹’ç»è¶…è¿‡é¤ç›˜å®¹é‡
+result = manager.AddIngredientToPlate(
+    plateA, bunB);
+
+contents = manager.GetPlateContents(plateA);
+
+Check(!result.success &&
+      result.actionReason ==
+      ActionDenialReason::kPlateFull &&
+      contents != nullptr &&
+      contents->ingredients.size() == 4 &&
+      !manager.IsIngredientInPlate(bunB),
+      "T31 Reject full plate");
+
+// T32 æ‹’ç»åŠ å·¥å·²ç»è£…ç›˜çš„é£Ÿæ
+ActionResult chopResult =
+    manager.ChopIngredient(lettuceA);
+
+ActionResult cookResult =
+    manager.CookIngredient(pattyA);
+
+ActionResult burnResult =
+    manager.BurnIngredient(pattyA);
+
+item = manager.GetItem(pattyA);
+
+Check(!chopResult.success &&
+      !cookResult.success &&
+      !burnResult.success &&
+      item != nullptr &&
+      item->heatState == HeatState::Cooked,
+      "T32 Reject processing plated ingredients");
+
+// T33 åˆ é™¤é£ŸæååŒæ­¥æ›´æ–°é¤ç›˜
+bool removedIngredient =
+    manager.RemoveItem(tomatoA);
+
+contents = manager.GetPlateContents(plateA);
+
+Check(removedIngredient &&
+      !manager.HasItem(tomatoA) &&
+      !manager.IsIngredientInPlate(tomatoA) &&
+      contents != nullptr &&
+      contents->ingredients.size() == 3 &&
+      contents->ingredients[0] == bunA &&
+      contents->ingredients[1] == lettuceA &&
+      contents->ingredients[2] == pattyA,
+      "T33 Remove ingredient from plate");
+
+// T34 æ¸…ç©ºé¤ç›˜ä½†ä¿ç•™é¤ç›˜
+bool cleared = manager.ClearPlate(plateA);
+
+contents = manager.GetPlateContents(plateA);
+
+Check(cleared &&
+      manager.HasItem(plateA) &&
+      contents != nullptr &&
+      contents->ingredients.empty() &&
+      !manager.HasItem(bunA) &&
+      !manager.HasItem(lettuceA) &&
+      !manager.HasItem(pattyA) &&
+      manager.HasItem(bunB),
+      "T34 Clear plate and keep plate");
+
+// T35 åˆ é™¤é¤ç›˜åŠå…¶ä¸­çš„é£Ÿæ
+ItemId plateC = manager.CreatePlate();
+
+ItemId bunC = manager.CreateIngredient(
+    IngredientKind::Bun);
+
+result = manager.AddIngredientToPlate(
+    plateC, bunC);
+
+bool removedPlate = manager.RemoveItem(plateC);
+
+Check(result.success &&
+      removedPlate &&
+      !manager.HasItem(plateC) &&
+      !manager.HasItem(bunC) &&
+      manager.GetPlateContents(plateC) == nullptr &&
+      !manager.IsIngredientInPlate(bunC),
+      "T35 Remove plate and ingredients");
+
+// T36 æ‹’ç»æ¸…ç©ºæ— æ•ˆé¤ç›˜
+Check(!manager.ClearPlate(kNoItem) &&
+      !manager.ClearPlate(bunB) &&
+      manager.HasItem(bunB),
+      "T36 Reject invalid plate");
+
+// T37 é‡ç½®ç³»ç»Ÿåæ¸…ç©ºé¤ç›˜æ•°æ®
+result = manager.AddIngredientToPlate(
+    plateB, bunB);
+
+manager.Reset();
+
+bool platesEmpty =
+    manager.GetPlateContents(plateA) == nullptr &&
+    manager.GetPlateContents(plateB) == nullptr;
+
+bool itemsEmpty =
+    !manager.HasItem(plateA) &&
+    !manager.HasItem(plateB) &&
+    !manager.HasItem(bunB) &&
+    !manager.HasItem(burntPatty);
+
+bool relationsEmpty =
+    !manager.IsIngredientInPlate(bunB);
+
+ItemId newPlate = manager.CreatePlate();
+
+contents = manager.GetPlateContents(newPlate);
+
+Check(result.success &&
+      platesEmpty &&
+      itemsEmpty &&
+      relationsEmpty &&
+      newPlate == kMinItemId &&
+      contents != nullptr &&
+      contents->ingredients.empty(),
+      "T37 Reset items and plates");
+
+    //       Ô½  
 
     cout << endl;
     cout << "===== Test Summary =====" << endl;
