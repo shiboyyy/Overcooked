@@ -52,14 +52,9 @@ namespace overcooked {
     const RecipeDef* GetRecipe(RecipeId recipeId);
 
     // 判断餐盘是否符合指定菜谱
-    bool MatchesRecipe(
-        const ItemManager& manager,
-        ItemId plateId,
-        const RecipeDef& recipe);
+    bool MatchesRecipe(const ItemManager& manager,ItemId plateId,const RecipeDef& recipe);
 
     // 根据餐盘内容进行成菜判定
-    DishInfo EvaluateDish(
-        const ItemManager& manager,
-        ItemId plateId);
+    DishInfo EvaluateDish(const ItemManager& manager,ItemId plateId);
 
 } // namespace overcooked
