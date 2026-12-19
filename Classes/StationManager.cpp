@@ -7,6 +7,7 @@
  */
 
 #include "StationManager.h"
+#include "Recipe.h"
 #include <algorithm>
 #include <cmath>
 
@@ -813,6 +814,209 @@ namespace overcooked
 
             station.processState = StationProcessState::Burnt;
         }
+    }
+
+    // 丢弃玩家手持物品
+    ActionResult StationManager::DiscardItem(StationId id,ItemManager& itemManager,ItemId& heldItem)
+    {
+        ActionResult result;
+
+        const StationState* station = GetStation(id);
+
+        // 检查工位是否存在
+        if (station == nullptr)
+        {
+            result.actionReason = ActionDenialReason::kInvalidStation;
+            return result;
+        }
+
+        // 只有垃圾桶可以执行丢弃操作
+        if (station->kind != StationKind::kTrash)
+        {
+            result.actionReason = ActionDenialReason::kWrongItem;
+            return result;
+        }
+
+        // 检查手持物品是否有效
+        if (heldItem == kNoItem ||
+            !itemManager.HasItem(heldItem))
+        {
+            result.actionReason = ActionDenialReason::kInvalidItem;
+            return result;
+        }
+
+        // 已经装盘的食材不能单独丢弃
+        if (itemManager.IsIngredientInPlate(heldItem))
+        {
+            result.actionReason = ActionDenialReason::kWrongItem;
+            return result;
+        }
+
+        // 防止删除仍然位于其他工位上的物品
+        for (const auto& entry : stations)
+        {
+            if (entry.second.itemId == heldItem)
+            {
+                result.actionReason = ActionDenialReason::kWrongItem;
+                return result;
+            }
+        }
+
+        // 删除物品
+        if (!itemManager.RemoveItem(heldItem))
+        {
+            result.actionReason = ActionDenialReason::kConsumeFailed;
+            return result;
+        }
+
+        // 删除成功后清空玩家手持槽
+        heldItem = kNoItem;
+
+        result.success = true;
+
+        return result;
+    }
+
+    // 将手持食材加入装盘台上的餐盘
+    ActionResult StationManager::AssembleDish(StationId id,ItemManager& itemManager,ItemId& heldItem)
+    {
+        ActionResult result;
+
+        const StationState* station = GetStation(id);
+
+        // 检查工位是否存在
+        if (station == nullptr)
+        {
+            result.actionReason = ActionDenialReason::kInvalidStation;
+            return result;
+        }
+
+        // 只有装盘台可以执行装盘操作
+        if (station->kind != StationKind::kPlateStation)
+        {
+            result.actionReason = ActionDenialReason::kWrongItem;
+            return result;
+        }
+
+        // 装盘台上必须有餐盘
+        if (station->IsEmpty())
+        {
+            result.actionReason = ActionDenialReason::kStationEmpty;
+            return result;
+        }
+
+        // 检查玩家手持物品
+        if (heldItem == kNoItem || !itemManager.HasItem(heldItem))
+        {
+            result.actionReason = ActionDenialReason::kInvalidItem;
+            return result;
+        }
+
+        // 检查手持物品是否仍位于其他工位
+        for (const auto& entry : stations)
+        {
+            if (entry.second.itemId == heldItem)
+            {
+                result.actionReason = ActionDenialReason::kWrongItem;
+                return result;
+            }
+        }
+
+        // 调用物品管理模块执行装盘
+        result = itemManager.AddIngredientToPlate(station->itemId,heldItem);
+
+        // 只有装盘成功才清空玩家手持槽
+        if (result.success)
+        {
+            heldItem = kNoItem;
+        }
+
+        return result;
+    }
+
+    // 检查玩家手中的菜品是否满足出餐条件
+    ActionResult StationManager::CheckServingDish(
+        StationId id,
+        const ItemManager& itemManager,
+        ItemId heldItem,
+        DishInfo& dish) const
+    {
+        ActionResult result;
+
+        const StationState* station = GetStation(id);
+
+        // 检查工位是否存在
+        if (station == nullptr)
+        {
+            result.actionReason =
+                ActionDenialReason::kInvalidStation;
+            return result;
+        }
+
+        // 只有出餐口可以执行出餐检查
+        if (station->kind != StationKind::kServingBin)
+        {
+            result.actionReason =
+                ActionDenialReason::kWrongItem;
+            return result;
+        }
+
+        // 检查玩家手持物品
+        const ItemState* item =
+            itemManager.GetItem(heldItem);
+
+        if (item == nullptr)
+        {
+            result.actionReason =
+                ActionDenialReason::kInvalidItem;
+            return result;
+        }
+
+        // 必须手持餐盘才能出餐
+        if (item->kind != ItemKind::Plate)
+        {
+            result.actionReason =
+                ActionDenialReason::kWrongItem;
+            return result;
+        }
+
+        // 防止提交仍位于其他工位上的餐盘
+        for (const auto& entry : stations)
+        {
+            if (entry.second.itemId == heldItem)
+            {
+                result.actionReason =
+                    ActionDenialReason::kWrongItem;
+                return result;
+            }
+        }
+
+        // 调用菜谱模块判断菜品
+        DishInfo currentDish = EvaluateDish(itemManager, heldItem);
+
+        // 检查菜品是否烧焦
+        if (currentDish.burnt)
+        {
+            result.actionReason =
+                ActionDenialReason::kBurnt;
+            return result;
+        }
+
+        // 检查菜品是否完整
+        if (!currentDish.completed ||
+            currentDish.recipeId == kNoRecipe)
+        {
+            result.actionReason =
+                ActionDenialReason::kDishIncomplete;
+            return result;
+        }
+
+        // 检查通过，返回菜品信息
+        dish = currentDish;
+
+        result.success = true;
+
+        return result;
     }
 
 } // namespace overcooked

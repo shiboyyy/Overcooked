@@ -1,13 +1,13 @@
 /**
  * 文件名称：StationManagerTest.cpp
- * 文件功能：测试工位管理模块的基础功能，
- * 包括工位初始化、查询、食材箱配置、
- * 非法操作处理及工位状态重置。
+ * 文件功能：测试工位管理模块的各项功能，
+ * 包括工位初始化、食材与餐盘供应、物品放置与取回、
+ * 切菜计时、炉灶加热与烧焦、垃圾桶、装盘及出餐检查。
  */
 
 #include <iostream>
-#include "StationManager.h"
 #include <cmath>
+#include "StationManager.h"
 
 using namespace std;
 using namespace overcooked;
@@ -71,892 +71,963 @@ MapDefinition CreateTestMap()
 
 int main()
 {
+    // 公共测试对象
     StationManager manager;
-
-    MapDefinition map = CreateTestMap();
-
-    // T01 初始化
-    Check(manager.Initialize(map),
-          "T01 Initialize stations");
-
-    // T02 工位数量
-    Check(manager.GetStationCount() == 10,
-          "T02 Station count");
-
-    // T03 工位存在
-    Check(manager.HasStation(1),
-          "T03 Existing station");
-
-    // T04 工位不存在
-    Check(!manager.HasStation(999),
-          "T04 Missing station");
-
-    // T05 查询工位类型
-    const StationState* stove =
-        manager.GetStation(6);
-
-    Check(stove != nullptr &&
-          stove->kind == StationKind::kStove,
-          "T05 Station kind");
-
-    // T06 查询无效工位
-    Check(manager.GetStation(kNoStation) == nullptr,
-          "T06 Invalid station query");
-
-    // T07 初始工位为空
-    Check(stove != nullptr &&
-          stove->IsEmpty(),
-          "T07 Initial empty state");
-
-    // T08 初始加工状态
-    Check(stove != nullptr &&
-          stove->processState ==
-              StationProcessState::Idle &&
-          stove->elapsedTime == 0.0f,
-          "T08 Initial processing state");
-
-    // T09 获取所有工位
-    Check(manager.GetAllStations().size() == 10,
-          "T09 Get all stations");
-
-    // T10 配置四种食材箱
-    bool configured =
-        manager.SetCrateIngredient(
-            1, IngredientKind::Bun).success &&
-        manager.SetCrateIngredient(
-            2, IngredientKind::Lettuce).success &&
-        manager.SetCrateIngredient(
-            3, IngredientKind::Tomato).success &&
-        manager.SetCrateIngredient(
-            4, IngredientKind::Patty).success;
-
-    Check(configured,
-          "T10 Configure ingredient crates");
-
-    // T11 检查食材箱配置
-    const StationState* crate =
-        manager.GetStation(4);
-
-    Check(crate != nullptr &&
-          crate->supplyIngredient ==
-              IngredientKind::Patty,
-          "T11 Crate ingredient");
-
-    // T12 无效工位配置
-    ActionResult invalidStation =
-        manager.SetCrateIngredient(
-            999, IngredientKind::Bun);
-
-    Check(!invalidStation.success &&
-          invalidStation.actionReason ==
-              ActionDenialReason::kInvalidStation,
-          "T12 Invalid crate ID");
-
-    // T13 非食材箱配置
-    ActionResult wrongStation =
-        manager.SetCrateIngredient(
-            6, IngredientKind::Bun);
-
-    Check(!wrongStation.success &&
-          wrongStation.actionReason ==
-              ActionDenialReason::kWrongItem,
-          "T13 Wrong station kind");
-
-    // T14 无效食材配置
-    ActionResult wrongIngredient =
-        manager.SetCrateIngredient(
-            1, IngredientKind::None);
-
-    Check(!wrongIngredient.success &&
-          wrongIngredient.actionReason ==
-              ActionDenialReason::kWrongIngredient,
-          "T14 Invalid ingredient");
-
-    // T15 重复工位编号
-    MapDefinition duplicateMap = map;
-
-    duplicateMap.stations.push_back(
-        duplicateMap.stations[0]);
-
-    Check(!manager.Initialize(duplicateMap),
-          "T15 Duplicate station ID");
-
-    // T16 初始化失败后保留原数据
-    Check(manager.GetStationCount() == 10 &&
-          manager.HasStation(6),
-          "T16 Preserve previous stations");
-
-    // T17 无效工位编号
-    MapDefinition invalidIdMap = map;
-
-    invalidIdMap.stations[0].id = kNoStation;
-
-    Check(!manager.Initialize(invalidIdMap),
-          "T17 Invalid station ID");
-
-    // T18 无效工位类型
-    MapDefinition invalidKindMap = map;
-
-    invalidKindMap.stations[0].kind =
-        StationKind::kNone;
-
-    Check(!manager.Initialize(invalidKindMap),
-          "T18 Invalid station kind");
-
-    // T19 重置后保留工位配置
-    manager.Reset();
-
-    crate = manager.GetStation(4);
-
-    Check(manager.GetStationCount() == 10 &&
-          crate != nullptr &&
-          crate->supplyIngredient ==
-              IngredientKind::Patty,
-          "T19 Reset preserves configuration");
-
-    // T20 重新初始化
-    bool initialized = manager.Initialize(map);
-
-    crate = manager.GetStation(4);
-
-    Check(initialized &&
-          crate != nullptr &&
-          crate->supplyIngredient ==
-              IngredientKind::None,
-          "T20 Reinitialize stations");
-    // ===== 食材与餐盘供应测试 =====
-
     ItemManager itemManager;
-
-    // T20重新初始化后，需要重新配置食材箱
-    manager.SetCrateIngredient(1, IngredientKind::Bun);
-    manager.SetCrateIngredient(2, IngredientKind::Lettuce);
-    manager.SetCrateIngredient(3, IngredientKind::Tomato);
-    manager.SetCrateIngredient(4, IngredientKind::Patty);
+    MapDefinition map = CreateTestMap();
 
     ItemId heldItem = kNoItem;
 
-    // T21 获取面包胚
-    ActionResult supplyResult =
-        manager.SupplyIngredient(
-            1, itemManager, heldItem);
-
-    Check(supplyResult.success &&
-          heldItem != kNoItem,
-          "T21 Supply bun");
-
-    // T22 检查食材类型
-    const ItemState* suppliedItem =
-        itemManager.GetItem(heldItem);
-
-    Check(suppliedItem != nullptr &&
-          suppliedItem->kind == ItemKind::Ingredient &&
-          suppliedItem->ingredient == IngredientKind::Bun,
-          "T22 Supplied ingredient kind");
-
-    // T23 检查初始加工状态
-    Check(suppliedItem != nullptr &&
-          suppliedItem->cutState == CutState::Raw &&
-          suppliedItem->heatState == HeatState::Unheated,
-          "T23 Initial ingredient state");
-
-    // T24 已持有物品时拒绝取料
-    ItemId firstItem = heldItem;
-
-    supplyResult = manager.SupplyIngredient(
-        2, itemManager, heldItem);
-
-    Check(!supplyResult.success &&
-          heldItem == firstItem,
-          "T24 Reject supply when holding item");
-
-    // T25 再次获取食材，编号不同
-    heldItem = kNoItem;
-
-    supplyResult = manager.SupplyIngredient(
-        1, itemManager, heldItem);
-
-    Check(supplyResult.success &&
-          heldItem != firstItem &&
-          itemManager.HasItem(firstItem),
-          "T25 Unique ingredient ID");
-
-    // T26 获取其他三种食材
-    bool allIngredients = true;
-
-    IngredientKind expectedKinds[] = {
-        IngredientKind::Lettuce,
-        IngredientKind::Tomato,
-        IngredientKind::Patty
-    };
-
-    for (int i = 0; i < 3; i++)
+    // ========================================
+    // 一、工位基础功能测试（T01～T20）
+    // ========================================
     {
+        // T01 初始化
+        Check(manager.Initialize(map),
+              "T01 Initialize stations");
+
+        // T02 工位数量
+        Check(manager.GetStationCount() == 10,
+              "T02 Station count");
+
+        // T03 工位存在
+        Check(manager.HasStation(1),
+              "T03 Existing station");
+
+        // T04 工位不存在
+        Check(!manager.HasStation(999),
+              "T04 Missing station");
+
+        // T05 查询工位类型
+        const StationState* stove =
+            manager.GetStation(6);
+
+        Check(stove != nullptr &&
+              stove->kind == StationKind::kStove,
+              "T05 Station kind");
+
+        // T06 查询无效工位
+        Check(manager.GetStation(kNoStation) == nullptr,
+              "T06 Invalid station query");
+
+        // T07 初始工位为空
+        Check(stove != nullptr &&
+              stove->IsEmpty(),
+              "T07 Initial empty state");
+
+        // T08 初始加工状态
+        Check(stove != nullptr &&
+              stove->processState ==
+                  StationProcessState::Idle &&
+              stove->elapsedTime == 0.0f,
+              "T08 Initial processing state");
+
+        // T09 获取所有工位
+        Check(manager.GetAllStations().size() == 10,
+              "T09 Get all stations");
+
+        // T10 配置四种食材箱
+        bool configured =
+            manager.SetCrateIngredient(
+                1, IngredientKind::Bun).success &&
+            manager.SetCrateIngredient(
+                2, IngredientKind::Lettuce).success &&
+            manager.SetCrateIngredient(
+                3, IngredientKind::Tomato).success &&
+            manager.SetCrateIngredient(
+                4, IngredientKind::Patty).success;
+
+        Check(configured,
+              "T10 Configure ingredient crates");
+
+        // T11 检查食材箱配置
+        const StationState* crate =
+            manager.GetStation(4);
+
+        Check(crate != nullptr &&
+              crate->supplyIngredient ==
+                  IngredientKind::Patty,
+              "T11 Crate ingredient");
+
+        // T12 无效工位配置
+        ActionResult invalidStation =
+            manager.SetCrateIngredient(
+                999, IngredientKind::Bun);
+
+        Check(!invalidStation.success &&
+              invalidStation.actionReason ==
+                  ActionDenialReason::kInvalidStation,
+              "T12 Invalid crate ID");
+
+        // T13 非食材箱配置
+        ActionResult wrongStation =
+            manager.SetCrateIngredient(
+                6, IngredientKind::Bun);
+
+        Check(!wrongStation.success &&
+              wrongStation.actionReason ==
+                  ActionDenialReason::kWrongItem,
+              "T13 Wrong station kind");
+
+        // T14 无效食材配置
+        ActionResult wrongIngredient =
+            manager.SetCrateIngredient(
+                1, IngredientKind::None);
+
+        Check(!wrongIngredient.success &&
+              wrongIngredient.actionReason ==
+                  ActionDenialReason::kWrongIngredient,
+              "T14 Invalid ingredient");
+
+        // T15 重复工位编号
+        MapDefinition duplicateMap = map;
+
+        duplicateMap.stations.push_back(
+            duplicateMap.stations[0]);
+
+        Check(!manager.Initialize(duplicateMap),
+              "T15 Duplicate station ID");
+
+        // T16 初始化失败后保留原数据
+        Check(manager.GetStationCount() == 10 &&
+              manager.HasStation(6),
+              "T16 Preserve previous stations");
+
+        // T17 无效工位编号
+        MapDefinition invalidIdMap = map;
+
+        invalidIdMap.stations[0].id = kNoStation;
+
+        Check(!manager.Initialize(invalidIdMap),
+              "T17 Invalid station ID");
+
+        // T18 无效工位类型
+        MapDefinition invalidKindMap = map;
+
+        invalidKindMap.stations[0].kind =
+            StationKind::kNone;
+
+        Check(!manager.Initialize(invalidKindMap),
+              "T18 Invalid station kind");
+
+        // T19 重置后保留工位配置
+        manager.Reset();
+
+        crate = manager.GetStation(4);
+
+        Check(manager.GetStationCount() == 10 &&
+              crate != nullptr &&
+              crate->supplyIngredient ==
+                  IngredientKind::Patty,
+              "T19 Reset preserves configuration");
+
+        // T20 重新初始化
+        bool initialized = manager.Initialize(map);
+
+        crate = manager.GetStation(4);
+
+        Check(initialized &&
+              crate != nullptr &&
+              crate->supplyIngredient ==
+                  IngredientKind::None,
+              "T20 Reinitialize stations");
+    }
+
+    // ========================================
+    // 二、食材与餐盘供应测试（T21～T38）
+    // ========================================
+    {
+        manager.SetCrateIngredient(
+            1, IngredientKind::Bun);
+
+        manager.SetCrateIngredient(
+            2, IngredientKind::Lettuce);
+
+        manager.SetCrateIngredient(
+            3, IngredientKind::Tomato);
+
+        manager.SetCrateIngredient(
+            4, IngredientKind::Patty);
+
         heldItem = kNoItem;
 
-        ActionResult r = manager.SupplyIngredient(
-            i + 2, itemManager, heldItem);
+        // T21 获取面包胚
+        ActionResult supplyResult =
+            manager.SupplyIngredient(
+                1, itemManager, heldItem);
 
-        const ItemState* item =
+        Check(supplyResult.success &&
+              heldItem != kNoItem,
+              "T21 Supply bun");
+
+        // T22 检查食材类型
+        const ItemState* suppliedItem =
             itemManager.GetItem(heldItem);
 
-        if (!r.success ||
-            item == nullptr ||
-            item->ingredient != expectedKinds[i])
+        Check(suppliedItem != nullptr &&
+              suppliedItem->kind == ItemKind::Ingredient &&
+              suppliedItem->ingredient == IngredientKind::Bun,
+              "T22 Supplied ingredient kind");
+
+        // T23 检查初始加工状态
+        Check(suppliedItem != nullptr &&
+              suppliedItem->cutState == CutState::Raw &&
+              suppliedItem->heatState == HeatState::Unheated,
+              "T23 Initial ingredient state");
+
+        // T24 已持有物品时拒绝取料
+        ItemId firstItem = heldItem;
+
+        supplyResult = manager.SupplyIngredient(
+            2, itemManager, heldItem);
+
+        Check(!supplyResult.success &&
+              heldItem == firstItem,
+              "T24 Reject supply when holding item");
+
+        // T25 再次获取食材，编号不同
+        heldItem = kNoItem;
+
+        supplyResult = manager.SupplyIngredient(
+            1, itemManager, heldItem);
+
+        Check(supplyResult.success &&
+              heldItem != firstItem &&
+              itemManager.HasItem(firstItem),
+              "T25 Unique ingredient ID");
+
+        // T26 获取其他三种食材
+        bool allIngredients = true;
+
+        IngredientKind expectedKinds[] = {
+            IngredientKind::Lettuce,
+            IngredientKind::Tomato,
+            IngredientKind::Patty
+        };
+
+        for (int i = 0; i < 3; i++)
         {
-            allIngredients = false;
+            heldItem = kNoItem;
+
+            ActionResult r = manager.SupplyIngredient(
+                i + 2, itemManager, heldItem);
+
+            const ItemState* item =
+                itemManager.GetItem(heldItem);
+
+            if (!r.success ||
+                item == nullptr ||
+                item->ingredient != expectedKinds[i])
+            {
+                allIngredients = false;
+            }
         }
-    }
 
-    Check(allIngredients,
-          "T26 Supply other ingredients");
+        Check(allIngredients,
+              "T26 Supply other ingredients");
 
-    // T27 不存在的食材箱
-    heldItem = kNoItem;
+        // T27 不存在的食材箱
+        heldItem = kNoItem;
 
-    supplyResult = manager.SupplyIngredient(
-        999, itemManager, heldItem);
+        supplyResult = manager.SupplyIngredient(
+            999, itemManager, heldItem);
 
-    Check(!supplyResult.success &&
-          supplyResult.actionReason ==
-              ActionDenialReason::kInvalidStation &&
-          heldItem == kNoItem,
-          "T27 Invalid crate ID");
+        Check(!supplyResult.success &&
+              supplyResult.actionReason ==
+                  ActionDenialReason::kInvalidStation &&
+              heldItem == kNoItem,
+              "T27 Invalid crate ID");
 
-    // T28 从非食材箱获取食材
-    supplyResult = manager.SupplyIngredient(
-        6, itemManager, heldItem);
+        // T28 从非食材箱获取食材
+        supplyResult = manager.SupplyIngredient(
+            6, itemManager, heldItem);
 
-    Check(!supplyResult.success &&
-          heldItem == kNoItem,
-          "T28 Wrong station for ingredient");
+        Check(!supplyResult.success &&
+              heldItem == kNoItem,
+              "T28 Wrong station for ingredient");
 
-    // T29 食材箱始终不存放供应物品
-    const StationState* supplyCrate =
-        manager.GetStation(1);
+        // T29 食材箱始终不存放供应物品
+        const StationState* supplyCrate =
+            manager.GetStation(1);
 
-    Check(supplyCrate != nullptr &&
-          supplyCrate->IsEmpty(),
-          "T29 Crate remains empty");
+        Check(supplyCrate != nullptr &&
+              supplyCrate->IsEmpty(),
+              "T29 Crate remains empty");
 
-    // T30 获取空餐盘
-    ActionResult plateResult =
-        manager.SupplyPlate(
+        // T30 获取空餐盘
+        ActionResult plateResult =
+            manager.SupplyPlate(
+                7, itemManager, heldItem);
+
+        Check(plateResult.success &&
+              heldItem != kNoItem,
+              "T30 Supply plate");
+
+        // T31 检查餐盘类型
+        const ItemState* suppliedPlate =
+            itemManager.GetItem(heldItem);
+
+        Check(suppliedPlate != nullptr &&
+              suppliedPlate->kind == ItemKind::Plate,
+              "T31 Supplied plate kind");
+
+        // T32 检查餐盘内容为空
+        const PlateContents* contents =
+            itemManager.GetPlateContents(heldItem);
+
+        Check(contents != nullptr &&
+              contents->ingredients.empty(),
+              "T32 Empty plate contents");
+
+        // T33 已持有物品时拒绝供应餐盘
+        ItemId firstPlate = heldItem;
+
+        plateResult = manager.SupplyPlate(
             7, itemManager, heldItem);
 
-    Check(plateResult.success &&
-          heldItem != kNoItem,
-          "T30 Supply plate");
+        Check(!plateResult.success &&
+              heldItem == firstPlate,
+              "T33 Reject plate when holding item");
 
-    // T31 检查餐盘类型
-    const ItemState* suppliedPlate =
-        itemManager.GetItem(heldItem);
+        // T34 再次获取餐盘
+        heldItem = kNoItem;
 
-    Check(suppliedPlate != nullptr &&
-          suppliedPlate->kind == ItemKind::Plate,
-          "T31 Supplied plate kind");
+        plateResult = manager.SupplyPlate(
+            7, itemManager, heldItem);
 
-    // T32 检查餐盘内容为空
-    const PlateContents* contents =
-        itemManager.GetPlateContents(heldItem);
+        Check(plateResult.success &&
+              heldItem != firstPlate &&
+              itemManager.HasItem(firstPlate),
+              "T34 Unique plate ID");
 
-    Check(contents != nullptr &&
-          contents->ingredients.empty(),
-          "T32 Empty plate contents");
+        // T35 从错误工位获取餐盘
+        heldItem = kNoItem;
 
-    // T33 已持有物品时拒绝供应餐盘
-    ItemId firstPlate = heldItem;
+        plateResult = manager.SupplyPlate(
+            1, itemManager, heldItem);
 
-    plateResult = manager.SupplyPlate(
-        7, itemManager, heldItem);
+        Check(!plateResult.success &&
+              heldItem == kNoItem,
+              "T35 Wrong station for plate");
 
-    Check(!plateResult.success &&
-          heldItem == firstPlate,
-          "T33 Reject plate when holding item");
+        // T36 不存在的餐盘供应工位
+        plateResult = manager.SupplyPlate(
+            999, itemManager, heldItem);
 
-    // T34 再次获取餐盘
-    heldItem = kNoItem;
+        Check(!plateResult.success &&
+              plateResult.actionReason ==
+                  ActionDenialReason::kInvalidStation &&
+              heldItem == kNoItem,
+              "T36 Invalid plate station");
 
-    plateResult = manager.SupplyPlate(
-        7, itemManager, heldItem);
+        // T37 未配置的食材箱
+        manager.Initialize(map);
 
-    Check(plateResult.success &&
-          heldItem != firstPlate &&
-          itemManager.HasItem(firstPlate),
-          "T34 Unique plate ID");
+        supplyResult = manager.SupplyIngredient(
+            1, itemManager, heldItem);
 
-    // T35 从错误工位获取餐盘
-    heldItem = kNoItem;
+        Check(!supplyResult.success &&
+              supplyResult.actionReason ==
+                  ActionDenialReason::kWrongIngredient &&
+              heldItem == kNoItem,
+              "T37 Unconfigured crate");
 
-    plateResult = manager.SupplyPlate(
-        1, itemManager, heldItem);
+        // T38 物品编号耗尽
+        ItemManager fullManager;
 
-    Check(!plateResult.success &&
-          heldItem == kNoItem,
-          "T35 Wrong station for plate");
+        for (ItemId i = kMinItemId; i <= kMaxItemId; i++)
+        {
+            fullManager.CreateIngredient(
+                IngredientKind::Bun);
+        }
 
-    // T36 不存在的餐盘供应工位
-    plateResult = manager.SupplyPlate(
-        999, itemManager, heldItem);
+        manager.SetCrateIngredient(
+            1, IngredientKind::Bun);
 
-    Check(!plateResult.success &&
-          plateResult.actionReason ==
-              ActionDenialReason::kInvalidStation &&
-          heldItem == kNoItem,
-          "T36 Invalid plate station");
+        supplyResult = manager.SupplyIngredient(
+            1, fullManager, heldItem);
 
-    // T37 未配置的食材箱
-    manager.Initialize(map);
+        plateResult = manager.SupplyPlate(
+            7, fullManager, heldItem);
 
-    supplyResult = manager.SupplyIngredient(
-        1, itemManager, heldItem);
-
-    Check(!supplyResult.success &&
-          supplyResult.actionReason ==
-              ActionDenialReason::kWrongIngredient &&
-          heldItem == kNoItem,
-          "T37 Unconfigured crate");
-
-    // T38 物品编号耗尽
-    ItemManager fullManager;
-
-    for (ItemId i = kMinItemId; i <= kMaxItemId; i++)
-    {
-        fullManager.CreateIngredient(IngredientKind::Bun);
+        Check(!supplyResult.success &&
+              !plateResult.success &&
+              supplyResult.actionReason ==
+                  ActionDenialReason::kItemLimitReached &&
+              plateResult.actionReason ==
+                  ActionDenialReason::kItemLimitReached &&
+              heldItem == kNoItem,
+              "T38 Item ID limit");
     }
 
-    manager.SetCrateIngredient(1, IngredientKind::Bun);
+    // ========================================
+    // 三、物品放置与取回测试（T39～T65）
+    // ========================================
+    {
+        manager.Initialize(map);
+        itemManager.Reset();
+        heldItem = kNoItem;
 
-    supplyResult = manager.SupplyIngredient(
-        1, fullManager, heldItem);
+        // 创建测试食材
+        ItemId lettuceId =
+            itemManager.CreateIngredient(
+                IngredientKind::Lettuce);
 
-    plateResult = manager.SupplyPlate(
-        7, fullManager, heldItem);
+        ItemId tomatoId =
+            itemManager.CreateIngredient(
+                IngredientKind::Tomato);
 
-    Check(!supplyResult.success &&
-          !plateResult.success &&
-          supplyResult.actionReason ==
-              ActionDenialReason::kItemLimitReached &&
-          plateResult.actionReason ==
-              ActionDenialReason::kItemLimitReached &&
-          heldItem == kNoItem,
-          "T38 Item ID limit");
+        ItemId pattyId =
+            itemManager.CreateIngredient(
+                IngredientKind::Patty);
 
-    // ===== 物品放置与取回测试 =====
+        ItemId bunId =
+            itemManager.CreateIngredient(
+                IngredientKind::Bun);
 
-    // 重新初始化工位和物品管理系统
-    manager.Initialize(map);
-    itemManager.Reset();
-    heldItem = kNoItem;
+        ItemId plateId = itemManager.CreatePlate();
 
-    // 创建测试食材
-    ItemId lettuceId =
-        itemManager.CreateIngredient(IngredientKind::Lettuce);
+        // T39 普通台面放置食材
+        heldItem = bunId;
 
-    ItemId tomatoId =
-        itemManager.CreateIngredient(IngredientKind::Tomato);
+        ActionResult transferResult =
+            manager.PlaceItem(
+                10, itemManager, heldItem);
 
-    ItemId pattyId =
-        itemManager.CreateIngredient(IngredientKind::Patty);
+        Check(transferResult.success &&
+              heldItem == kNoItem &&
+              manager.GetStation(10)->itemId == bunId,
+              "T39 Place ingredient on counter");
 
-    ItemId bunId =
-        itemManager.CreateIngredient(IngredientKind::Bun);
+        // T40 放置后物品仍然存在
+        Check(itemManager.HasItem(bunId),
+              "T40 Item remains in ItemManager");
 
-    ItemId plateId = itemManager.CreatePlate();
+        // T41 拒绝向已占用工位放置物品
+        heldItem = tomatoId;
 
-    // T39 普通台面放置食材
-    heldItem = bunId;
+        transferResult =
+            manager.PlaceItem(
+                10, itemManager, heldItem);
 
-    ActionResult transferResult =
-        manager.PlaceItem(10, itemManager, heldItem);
+        Check(!transferResult.success &&
+              transferResult.actionReason ==
+                  ActionDenialReason::kStationOccupied &&
+              heldItem == tomatoId &&
+              manager.GetStation(10)->itemId == bunId,
+              "T41 Reject occupied station");
 
-    Check(transferResult.success &&
-          heldItem == kNoItem &&
-          manager.GetStation(10)->itemId == bunId,
-          "T39 Place ingredient on counter");
+        // T42 玩家持有物品时拒绝取回
+        transferResult =
+            manager.TakeItem(
+                10, itemManager, heldItem);
 
-    // T40 放置后物品仍然存在
-    Check(itemManager.HasItem(bunId),
-          "T40 Item remains in ItemManager");
+        Check(!transferResult.success &&
+              heldItem == tomatoId &&
+              manager.GetStation(10)->itemId == bunId,
+              "T42 Reject take when holding item");
 
-    // T41 拒绝向已占用工位放置物品
-    heldItem = tomatoId;
+        // T43 从普通台面取回食材
+        heldItem = kNoItem;
 
-    transferResult =
-        manager.PlaceItem(10, itemManager, heldItem);
+        transferResult =
+            manager.TakeItem(
+                10, itemManager, heldItem);
 
-    Check(!transferResult.success &&
-          transferResult.actionReason ==
-              ActionDenialReason::kStationOccupied &&
-          heldItem == tomatoId &&
-          manager.GetStation(10)->itemId == bunId,
-          "T41 Reject occupied station");
+        Check(transferResult.success &&
+              heldItem == bunId &&
+              manager.GetStation(10)->IsEmpty(),
+              "T43 Take ingredient from counter");
 
-    // T42 玩家持有物品时拒绝取回
-    transferResult =
-        manager.TakeItem(10, itemManager, heldItem);
+        // T44 拒绝从空工位取回物品
+        heldItem = kNoItem;
 
-    Check(!transferResult.success &&
-          heldItem == tomatoId &&
-          manager.GetStation(10)->itemId == bunId,
-          "T42 Reject take when holding item");
+        transferResult =
+            manager.TakeItem(
+                10, itemManager, heldItem);
 
-    // T43 从普通台面取回食材
-    heldItem = kNoItem;
+        Check(!transferResult.success &&
+              transferResult.actionReason ==
+                  ActionDenialReason::kStationEmpty,
+              "T44 Reject empty station");
 
-    transferResult =
-        manager.TakeItem(10, itemManager, heldItem);
+        // T45 普通台面放置餐盘
+        heldItem = plateId;
 
-    Check(transferResult.success &&
-          heldItem == bunId &&
-          manager.GetStation(10)->IsEmpty(),
-          "T43 Take ingredient from counter");
+        transferResult =
+            manager.PlaceItem(
+                10, itemManager, heldItem);
 
-    // T44 拒绝从空工位取回物品
-    heldItem = kNoItem;
+        Check(transferResult.success &&
+              manager.GetStation(10)->itemId == plateId &&
+              heldItem == kNoItem,
+              "T45 Place plate on counter");
 
-    transferResult =
-        manager.TakeItem(10, itemManager, heldItem);
+        // T46 从普通台面取回餐盘
+        transferResult =
+            manager.TakeItem(
+                10, itemManager, heldItem);
 
-    Check(!transferResult.success &&
-          transferResult.actionReason ==
-              ActionDenialReason::kStationEmpty,
-          "T44 Reject empty station");
+        Check(transferResult.success &&
+              heldItem == plateId &&
+              manager.GetStation(10)->IsEmpty(),
+              "T46 Take plate from counter");
 
-    // T45 普通台面放置餐盘
-    heldItem = plateId;
+        // T47 切菜台放置生菜
+        heldItem = lettuceId;
 
-    transferResult =
-        manager.PlaceItem(10, itemManager, heldItem);
+        transferResult =
+            manager.PlaceItem(
+                5, itemManager, heldItem);
 
-    Check(transferResult.success &&
-          manager.GetStation(10)->itemId == plateId &&
-          heldItem == kNoItem,
-          "T45 Place plate on counter");
+        Check(transferResult.success &&
+              manager.GetStation(5)->itemId == lettuceId,
+              "T47 Place lettuce on cutting board");
 
-    // T46 从普通台面取回餐盘
-    transferResult =
-        manager.TakeItem(10, itemManager, heldItem);
+        // T48 从切菜台取回生菜
+        transferResult =
+            manager.TakeItem(
+                5, itemManager, heldItem);
 
-    Check(transferResult.success &&
-          heldItem == plateId &&
-          manager.GetStation(10)->IsEmpty(),
-          "T46 Take plate from counter");
+        Check(transferResult.success &&
+              heldItem == lettuceId &&
+              manager.GetStation(5)->IsEmpty(),
+              "T48 Take lettuce from cutting board");
 
-    // T47 切菜台放置生菜
-    heldItem = lettuceId;
+        // T49 切菜台放置番茄
+        heldItem = tomatoId;
 
-    transferResult =
-        manager.PlaceItem(5, itemManager, heldItem);
+        transferResult =
+            manager.PlaceItem(
+                5, itemManager, heldItem);
 
-    Check(transferResult.success &&
-          manager.GetStation(5)->itemId == lettuceId,
-          "T47 Place lettuce on cutting board");
+        Check(transferResult.success &&
+              manager.GetStation(5)->itemId == tomatoId,
+              "T49 Place tomato on cutting board");
 
-    // T48 从切菜台取回生菜
-    transferResult =
         manager.TakeItem(5, itemManager, heldItem);
 
-    Check(transferResult.success &&
-          heldItem == lettuceId &&
-          manager.GetStation(5)->IsEmpty(),
-          "T48 Take lettuce from cutting board");
+        // T50 切菜台拒绝肉饼
+        heldItem = pattyId;
+
+        transferResult =
+            manager.PlaceItem(
+                5, itemManager, heldItem);
+
+        Check(!transferResult.success &&
+              transferResult.actionReason ==
+                  ActionDenialReason::kWrongIngredient &&
+              heldItem == pattyId,
+              "T50 Reject patty on cutting board");
+
+        // T51 切菜台拒绝餐盘
+        heldItem = plateId;
+
+        transferResult =
+            manager.PlaceItem(
+                5, itemManager, heldItem);
+
+        Check(!transferResult.success &&
+              heldItem == plateId,
+              "T51 Reject plate on cutting board");
+
+        // T52 炉灶放置肉饼
+        heldItem = pattyId;
+
+        transferResult =
+            manager.PlaceItem(
+                6, itemManager, heldItem);
+
+        Check(transferResult.success &&
+              manager.GetStation(6)->itemId == pattyId,
+              "T52 Place patty on stove");
+
+        // T53 从炉灶取回肉饼
+        transferResult =
+            manager.TakeItem(
+                6, itemManager, heldItem);
+
+        Check(transferResult.success &&
+              heldItem == pattyId &&
+              manager.GetStation(6)->IsEmpty(),
+              "T53 Take patty from stove");
+
+        // T54 炉灶拒绝生菜
+        heldItem = lettuceId;
+
+        transferResult =
+            manager.PlaceItem(
+                6, itemManager, heldItem);
+
+        Check(!transferResult.success &&
+              transferResult.actionReason ==
+                  ActionDenialReason::kWrongIngredient,
+              "T54 Reject lettuce on stove");
+
+        // T55 装盘台放置餐盘
+        heldItem = plateId;
+
+        transferResult =
+            manager.PlaceItem(
+                7, itemManager, heldItem);
+
+        Check(transferResult.success &&
+              manager.GetStation(7)->itemId == plateId,
+              "T55 Place plate on plate station");
+
+        // T56 装盘台被占用时拒绝供应新餐盘
+        heldItem = kNoItem;
+
+        transferResult =
+            manager.SupplyPlate(
+                7, itemManager, heldItem);
+
+        Check(!transferResult.success &&
+              transferResult.actionReason ==
+                  ActionDenialReason::kStationOccupied &&
+              heldItem == kNoItem,
+              "T56 Reject plate supply when occupied");
 
-    // T49 切菜台放置番茄
-    heldItem = tomatoId;
+        // T57 从装盘台取回餐盘
+        transferResult =
+            manager.TakeItem(
+                7, itemManager, heldItem);
+
+        Check(transferResult.success &&
+              heldItem == plateId &&
+              manager.GetStation(7)->IsEmpty(),
+              "T57 Take plate from plate station");
+
+        // T58 装盘台拒绝直接放置食材
+        heldItem = bunId;
+
+        transferResult =
+            manager.PlaceItem(
+                7, itemManager, heldItem);
+
+        Check(!transferResult.success &&
+              heldItem == bunId,
+              "T58 Reject ingredient on empty plate station");
 
-    transferResult =
-        manager.PlaceItem(5, itemManager, heldItem);
-
-    Check(transferResult.success &&
-          manager.GetStation(5)->itemId == tomatoId,
-          "T49 Place tomato on cutting board");
-
-    manager.TakeItem(5, itemManager, heldItem);
-
-    // T50 切菜台拒绝肉饼
-    heldItem = pattyId;
-
-    transferResult =
-        manager.PlaceItem(5, itemManager, heldItem);
-
-    Check(!transferResult.success &&
-          transferResult.actionReason ==
-              ActionDenialReason::kWrongIngredient &&
-          heldItem == pattyId,
-          "T50 Reject patty on cutting board");
-
-    // T51 切菜台拒绝餐盘
-    heldItem = plateId;
-
-    transferResult =
-        manager.PlaceItem(5, itemManager, heldItem);
-
-    Check(!transferResult.success &&
-          heldItem == plateId,
-          "T51 Reject plate on cutting board");
-
-    // T52 炉灶放置肉饼
-    heldItem = pattyId;
-
-    transferResult =
-        manager.PlaceItem(6, itemManager, heldItem);
-
-    Check(transferResult.success &&
-          manager.GetStation(6)->itemId == pattyId,
-          "T52 Place patty on stove");
-
-    // T53 从炉灶取回肉饼
-    transferResult =
-        manager.TakeItem(6, itemManager, heldItem);
-
-    Check(transferResult.success &&
-          heldItem == pattyId &&
-          manager.GetStation(6)->IsEmpty(),
-          "T53 Take patty from stove");
-
-    // T54 炉灶拒绝生菜
-    heldItem = lettuceId;
-
-    transferResult =
-        manager.PlaceItem(6, itemManager, heldItem);
-
-    Check(!transferResult.success &&
-          transferResult.actionReason ==
-              ActionDenialReason::kWrongIngredient,
-          "T54 Reject lettuce on stove");
-
-    // T55 装盘台放置餐盘
-    heldItem = plateId;
-
-    transferResult =
-        manager.PlaceItem(7, itemManager, heldItem);
-
-    Check(transferResult.success &&
-          manager.GetStation(7)->itemId == plateId,
-          "T55 Place plate on plate station");
-
-    // T56 装盘台被占用时拒绝供应新餐盘
-    heldItem = kNoItem;
-
-    transferResult =
-        manager.SupplyPlate(7, itemManager, heldItem);
-
-    Check(!transferResult.success &&
-          transferResult.actionReason ==
-              ActionDenialReason::kStationOccupied &&
-          heldItem == kNoItem,
-          "T56 Reject plate supply when occupied");
-
-    // T57 从装盘台取回餐盘
-    transferResult =
-        manager.TakeItem(7, itemManager, heldItem);
-
-    Check(transferResult.success &&
-          heldItem == plateId &&
-          manager.GetStation(7)->IsEmpty(),
-          "T57 Take plate from plate station");
-
-    // T58 装盘台拒绝直接放置食材
-    heldItem = bunId;
-
-    transferResult =
-        manager.PlaceItem(7, itemManager, heldItem);
-
-    Check(!transferResult.success &&
-          heldItem == bunId,
-          "T58 Reject ingredient on empty plate station");
-
-    // T59 食材箱拒绝放置物品
-    transferResult =
-        manager.PlaceItem(1, itemManager, heldItem);
-
-    Check(!transferResult.success &&
-          heldItem == bunId,
-          "T59 Reject placement on crate");
-
-    // T60 无效工位编号
-    transferResult =
-        manager.PlaceItem(999, itemManager, heldItem);
-
-    Check(!transferResult.success &&
-          transferResult.actionReason ==
-              ActionDenialReason::kInvalidStation,
-          "T60 Invalid station ID");
-
-    // T61 无效物品编号
-    heldItem = kMaxItemId;
-
-    transferResult =
-        manager.PlaceItem(10, itemManager, heldItem);
-
-    Check(!transferResult.success &&
-          transferResult.actionReason ==
-              ActionDenialReason::kInvalidItem,
-          "T61 Invalid item ID");
-
-    // T62 空手时不能放置物品
-    heldItem = kNoItem;
-
-    transferResult =
-        manager.PlaceItem(10, itemManager, heldItem);
-
-    Check(!transferResult.success &&
-          heldItem == kNoItem,
-          "T62 Reject placement with empty hand");
-
-    // T63 防止同一物品同时存在于多个工位
-    heldItem = lettuceId;
-
-    bool firstPlacement =
-        manager.PlaceItem(10, itemManager, heldItem).success;
-
-    // 模拟错误的重复持有编号
-    heldItem = lettuceId;
-
-    transferResult =
-        manager.PlaceItem(5, itemManager, heldItem);
-
-    Check(firstPlacement &&
-          !transferResult.success &&
-          manager.GetStation(10)->itemId == lettuceId &&
-          manager.GetStation(5)->IsEmpty(),
-          "T63 Reject duplicate item placement");
-
-    heldItem = kNoItem;
-    manager.TakeItem(10, itemManager, heldItem);
-
-    // T64 已经装盘的食材不能单独放置
-    ActionResult assemblyResult =
-        itemManager.AddIngredientToPlate(plateId, bunId);
-
-    heldItem = bunId;
-
-    transferResult =
-        manager.PlaceItem(10, itemManager, heldItem);
-
-    Check(assemblyResult.success &&
-          !transferResult.success &&
-          manager.GetStation(10)->IsEmpty(),
-          "T64 Reject placement of plated ingredient");
-
-    // T65 物品取回后工位状态重置
-    heldItem = pattyId;
-
-    bool placed =
-        manager.PlaceItem(6, itemManager, heldItem).success;
-
-    bool taken =
-        manager.TakeItem(6, itemManager, heldItem).success;
-
-    const StationState* resetStove =
-        manager.GetStation(6);
-
-    Check(placed && taken &&
-          resetStove->IsEmpty() &&
-          resetStove->elapsedTime == 0.0f &&
-          resetStove->processState ==
-              StationProcessState::Idle,
-          "T65 Reset station state after taking item");
-
-    // ===== 切菜台加工计时测试 =====
-
-    manager.Initialize(map);
-    itemManager.Reset();
-    heldItem = kNoItem;
-
-    ItemId chopLettuceId =
-        itemManager.CreateIngredient(IngredientKind::Lettuce);
-
-    ItemId chopTomatoId =
-        itemManager.CreateIngredient(IngredientKind::Tomato);
-
-    // T66 空切菜台不能开始加工
-    ActionResult chopResult =
-        manager.StartChopping(5, itemManager);
-
-    Check(!chopResult.success &&
-          chopResult.actionReason ==
-              ActionDenialReason::kStationEmpty,
-          "T66 Reject chopping on empty board");
-
-    // T67 放置生菜
-    heldItem = chopLettuceId;
-
-    chopResult =
-        manager.PlaceItem(5, itemManager, heldItem);
-
-    Check(chopResult.success,
-          "T67 Place lettuce for chopping");
-
-    // T68 启动切菜
-    chopResult =
-        manager.StartChopping(5, itemManager);
-
-    Check(chopResult.success &&
-          manager.GetStation(5)->processState ==
-              StationProcessState::Processing,
-          "T68 Start chopping");
-
-    // T69 启动加工后食材仍然未切配
-    Check(itemManager.GetItem(chopLettuceId)->cutState ==
-              CutState::Raw,
-          "T69 Ingredient remains raw initially");
-
-    // T70 加工1秒
-    manager.Update(1.0f, itemManager);
-
-    Check(manager.GetStation(5)->elapsedTime == 1.0f &&
-          itemManager.GetItem(chopLettuceId)->cutState ==
-              CutState::Raw,
-          "T70 Update chopping for one second");
-
-    // T71 检查加工进度
-    Check(std::abs(manager.GetProgress(5) - 1.0f / 3.0f)
-              < 0.0001f,
-          "T71 Chopping progress");
-
-    // T72 重复启动不能重置加工进度
-    chopResult =
-        manager.StartChopping(5, itemManager);
-
-    Check(!chopResult.success &&
-          chopResult.actionReason ==
-              ActionDenialReason::kProcessing &&
-          manager.GetStation(5)->elapsedTime == 1.0f,
-          "T72 Reject repeated chopping");
-
-    // T73 加工时间尚未达到3秒
-    manager.Update(1.0f, itemManager);
-
-    Check(itemManager.GetItem(chopLettuceId)->cutState ==
-              CutState::Raw,
-          "T73 Chopping not finished after two seconds");
-
-    // T74 加工完成
-    manager.Update(1.0f, itemManager);
-
-    Check(itemManager.GetItem(chopLettuceId)->cutState ==
-              CutState::Chopped,
-          "T74 Lettuce chopped after three seconds");
-
-    // T75 检查工位完成状态
-    Check(manager.GetStation(5)->processState ==
-              StationProcessState::Finished,
-          "T75 Station finished state");
-
-    // T76 加工进度达到100%
-    Check(manager.GetProgress(5) == 1.0f,
-          "T76 Full chopping progress");
-
-    // T77 完成后不再继续计时
-    manager.Update(5.0f, itemManager);
-
-    Check(manager.GetStation(5)->elapsedTime == 3.0f,
-          "T77 Stop timer after chopping");
-
-    // T78 已切好的食材不能重复加工
-    chopResult =
-        manager.StartChopping(5, itemManager);
-
-    Check(!chopResult.success &&
-          chopResult.actionReason ==
-              ActionDenialReason::kAlreadyChopped,
-          "T78 Reject already chopped ingredient");
-
-    // T79 取回加工完成的生菜
-    chopResult =
-        manager.TakeItem(5, itemManager, heldItem);
-
-    Check(chopResult.success &&
-          heldItem == chopLettuceId &&
-          itemManager.GetItem(heldItem)->cutState ==
-              CutState::Chopped,
-          "T79 Take chopped lettuce");
-
-    // T80 取回后进度清零
-    Check(manager.GetProgress(5) == 0.0f &&
-          manager.GetStation(5)->IsEmpty(),
-          "T80 Reset progress after taking item");
-
-    // T81 开始加工番茄
-    heldItem = chopTomatoId;
-
-    bool tomatoPlaced =
-        manager.PlaceItem(5, itemManager, heldItem).success;
-
-    bool tomatoStarted =
-        manager.StartChopping(5, itemManager).success;
-
-    Check(tomatoPlaced && tomatoStarted,
-          "T81 Start chopping tomato");
-
-    // T82 加工中途取回食材
-    manager.Update(1.5f, itemManager);
-
-    chopResult =
-        manager.TakeItem(5, itemManager, heldItem);
-
-    Check(chopResult.success &&
-          heldItem == chopTomatoId &&
-          itemManager.GetItem(heldItem)->cutState ==
-              CutState::Raw,
-          "T82 Interrupt chopping");
-
-    // T83 中断后加工状态重置
-    Check(manager.GetStation(5)->elapsedTime == 0.0f &&
-          manager.GetStation(5)->processState ==
-              StationProcessState::Idle,
-          "T83 Reset interrupted chopping");
-
-    // T84 重新放置番茄并开始加工
-    bool tomatoReplaced =
-        manager.PlaceItem(5, itemManager, heldItem).success;
-
-    bool tomatoRestarted =
-        manager.StartChopping(5, itemManager).success;
-
-    Check(tomatoReplaced &&
-          tomatoRestarted &&
-          manager.GetProgress(5) == 0.0f,
-          "T84 Restart chopping from zero");
-
-    // T85 无效时间参数不改变加工进度
-    manager.Update(-1.0f, itemManager);
-    manager.Update(0.0f, itemManager);
-
-    Check(manager.GetStation(5)->elapsedTime == 0.0f,
-          "T85 Ignore invalid delta time");
-
-    // T86 单次更新时间超过加工时长
-    manager.Update(4.0f, itemManager);
-
-    Check(itemManager.GetItem(chopTomatoId)->cutState ==
-              CutState::Chopped &&
-          manager.GetStation(5)->elapsedTime == 3.0f &&
-          manager.GetProgress(5) == 1.0f,
-          "T86 Handle large delta time");
-
-    // T87 炉灶不能执行切菜操作
-    chopResult =
-        manager.StartChopping(6, itemManager);
-
-    Check(!chopResult.success,
-          "T87 Reject chopping on stove");
-
-    // T88 无效工位不能启动加工
-    chopResult =
-        manager.StartChopping(999, itemManager);
-
-    Check(!chopResult.success &&
-          chopResult.actionReason ==
-              ActionDenialReason::kInvalidStation,
-          "T88 Reject invalid chopping station");
-
-    // T89 无效工位的加工进度为0
-    Check(manager.GetProgress(999) == 0.0f,
-          "T89 Invalid station progress");
-    // ===== 炉灶加热与烧焦测试 =====
+        // T59 食材箱拒绝放置物品
+        transferResult =
+            manager.PlaceItem(
+                1, itemManager, heldItem);
+
+        Check(!transferResult.success &&
+              heldItem == bunId,
+              "T59 Reject placement on crate");
+
+        // T60 无效工位编号
+        transferResult =
+            manager.PlaceItem(
+                999, itemManager, heldItem);
+
+        Check(!transferResult.success &&
+              transferResult.actionReason ==
+                  ActionDenialReason::kInvalidStation,
+              "T60 Invalid station ID");
+
+        // T61 无效物品编号
+        heldItem = kMaxItemId;
+
+        transferResult =
+            manager.PlaceItem(
+                10, itemManager, heldItem);
+
+        Check(!transferResult.success &&
+              transferResult.actionReason ==
+                  ActionDenialReason::kInvalidItem,
+              "T61 Invalid item ID");
+
+        // T62 空手时不能放置物品
+        heldItem = kNoItem;
+
+        transferResult =
+            manager.PlaceItem(
+                10, itemManager, heldItem);
+
+        Check(!transferResult.success &&
+              heldItem == kNoItem,
+              "T62 Reject placement with empty hand");
+
+        // T63 防止同一物品同时存在于多个工位
+        heldItem = lettuceId;
+
+        bool firstPlacement =
+            manager.PlaceItem(
+                10, itemManager, heldItem).success;
+
+        // 模拟错误的重复持有编号
+        heldItem = lettuceId;
+
+        transferResult =
+            manager.PlaceItem(
+                5, itemManager, heldItem);
+
+        Check(firstPlacement &&
+              !transferResult.success &&
+              manager.GetStation(10)->itemId == lettuceId &&
+              manager.GetStation(5)->IsEmpty(),
+              "T63 Reject duplicate item placement");
+
+        heldItem = kNoItem;
+
+        manager.TakeItem(
+            10, itemManager, heldItem);
+
+        // T64 已经装盘的食材不能单独放置
+        ActionResult assemblyResult =
+            itemManager.AddIngredientToPlate(
+                plateId, bunId);
+
+        heldItem = bunId;
+
+        transferResult =
+            manager.PlaceItem(
+                10, itemManager, heldItem);
+
+        Check(assemblyResult.success &&
+              !transferResult.success &&
+              manager.GetStation(10)->IsEmpty(),
+              "T64 Reject placement of plated ingredient");
+
+        // T65 物品取回后工位状态重置
+        heldItem = pattyId;
+
+        bool placed =
+            manager.PlaceItem(
+                6, itemManager, heldItem).success;
+
+        bool taken =
+            manager.TakeItem(
+                6, itemManager, heldItem).success;
+
+        const StationState* resetStove =
+            manager.GetStation(6);
+
+        Check(placed && taken &&
+              resetStove->IsEmpty() &&
+              resetStove->elapsedTime == 0.0f &&
+              resetStove->processState ==
+                  StationProcessState::Idle,
+              "T65 Reset station state after taking item");
+    }
+
+    // ========================================
+    // 四、切菜台加工计时测试（T66～T89）
+    // ========================================
+    {
+        manager.Initialize(map);
+        itemManager.Reset();
+        heldItem = kNoItem;
+
+        ItemId chopLettuceId =
+            itemManager.CreateIngredient(
+                IngredientKind::Lettuce);
+
+        ItemId chopTomatoId =
+            itemManager.CreateIngredient(
+                IngredientKind::Tomato);
+
+        // T66 空切菜台不能开始加工
+        ActionResult chopResult =
+            manager.StartChopping(5, itemManager);
+
+        Check(!chopResult.success &&
+              chopResult.actionReason ==
+                  ActionDenialReason::kStationEmpty,
+              "T66 Reject chopping on empty board");
+
+        // T67 放置生菜
+        heldItem = chopLettuceId;
+
+        chopResult =
+            manager.PlaceItem(
+                5, itemManager, heldItem);
+
+        Check(chopResult.success,
+              "T67 Place lettuce for chopping");
+
+        // T68 启动切菜
+        chopResult =
+            manager.StartChopping(5, itemManager);
+
+        Check(chopResult.success &&
+              manager.GetStation(5)->processState ==
+                  StationProcessState::Processing,
+              "T68 Start chopping");
+
+        // T69 启动加工后食材仍然未切配
+        Check(itemManager.GetItem(chopLettuceId)->cutState ==
+                  CutState::Raw,
+              "T69 Ingredient remains raw initially");
+
+        // T70 加工1秒
+        manager.Update(1.0f, itemManager);
+
+        Check(manager.GetStation(5)->elapsedTime == 1.0f &&
+              itemManager.GetItem(chopLettuceId)->cutState ==
+                  CutState::Raw,
+              "T70 Update chopping for one second");
+
+        // T71 检查加工进度
+        Check(std::abs(
+                  manager.GetProgress(5) - 1.0f / 3.0f)
+                  < 0.0001f,
+              "T71 Chopping progress");
+
+        // T72 重复启动不能重置加工进度
+        chopResult =
+            manager.StartChopping(5, itemManager);
+
+        Check(!chopResult.success &&
+              chopResult.actionReason ==
+                  ActionDenialReason::kProcessing &&
+              manager.GetStation(5)->elapsedTime == 1.0f,
+              "T72 Reject repeated chopping");
+
+        // T73 加工时间尚未达到3秒
+        manager.Update(1.0f, itemManager);
+
+        Check(itemManager.GetItem(chopLettuceId)->cutState ==
+                  CutState::Raw,
+              "T73 Chopping not finished after two seconds");
+
+        // T74 加工完成
+        manager.Update(1.0f, itemManager);
+
+        Check(itemManager.GetItem(chopLettuceId)->cutState ==
+                  CutState::Chopped,
+              "T74 Lettuce chopped after three seconds");
+
+        // T75 检查工位完成状态
+        Check(manager.GetStation(5)->processState ==
+                  StationProcessState::Finished,
+              "T75 Station finished state");
+
+        // T76 加工进度达到100%
+        Check(manager.GetProgress(5) == 1.0f,
+              "T76 Full chopping progress");
+
+        // T77 完成后不再继续计时
+        manager.Update(5.0f, itemManager);
+
+        Check(manager.GetStation(5)->elapsedTime == 3.0f,
+              "T77 Stop timer after chopping");
+
+        // T78 已切好的食材不能重复加工
+        chopResult =
+            manager.StartChopping(5, itemManager);
+
+        Check(!chopResult.success &&
+              chopResult.actionReason ==
+                  ActionDenialReason::kAlreadyChopped,
+              "T78 Reject already chopped ingredient");
+
+        // T79 取回加工完成的生菜
+        chopResult =
+            manager.TakeItem(
+                5, itemManager, heldItem);
+
+        Check(chopResult.success &&
+              heldItem == chopLettuceId &&
+              itemManager.GetItem(heldItem)->cutState ==
+                  CutState::Chopped,
+              "T79 Take chopped lettuce");
+
+        // T80 取回后进度清零
+        Check(manager.GetProgress(5) == 0.0f &&
+              manager.GetStation(5)->IsEmpty(),
+              "T80 Reset progress after taking item");
+
+        // T81 开始加工番茄
+        heldItem = chopTomatoId;
+
+        bool tomatoPlaced =
+            manager.PlaceItem(
+                5, itemManager, heldItem).success;
+
+        bool tomatoStarted =
+            manager.StartChopping(
+                5, itemManager).success;
+
+        Check(tomatoPlaced && tomatoStarted,
+              "T81 Start chopping tomato");
+
+        // T82 加工中途取回食材
+        manager.Update(1.5f, itemManager);
+
+        chopResult =
+            manager.TakeItem(
+                5, itemManager, heldItem);
+
+        Check(chopResult.success &&
+              heldItem == chopTomatoId &&
+              itemManager.GetItem(heldItem)->cutState ==
+                  CutState::Raw,
+              "T82 Interrupt chopping");
+
+        // T83 中断后加工状态重置
+        Check(manager.GetStation(5)->elapsedTime == 0.0f &&
+              manager.GetStation(5)->processState ==
+                  StationProcessState::Idle,
+              "T83 Reset interrupted chopping");
+
+        // T84 重新放置番茄并开始加工
+        bool tomatoReplaced =
+            manager.PlaceItem(
+                5, itemManager, heldItem).success;
+
+        bool tomatoRestarted =
+            manager.StartChopping(
+                5, itemManager).success;
+
+        Check(tomatoReplaced &&
+              tomatoRestarted &&
+              manager.GetProgress(5) == 0.0f,
+              "T84 Restart chopping from zero");
+
+        // T85 无效时间参数不改变加工进度
+        manager.Update(-1.0f, itemManager);
+        manager.Update(0.0f, itemManager);
+
+        Check(manager.GetStation(5)->elapsedTime == 0.0f,
+              "T85 Ignore invalid delta time");
+
+        // T86 单次更新时间超过加工时长
+        manager.Update(4.0f, itemManager);
+
+        Check(itemManager.GetItem(chopTomatoId)->cutState ==
+                  CutState::Chopped &&
+              manager.GetStation(5)->elapsedTime == 3.0f &&
+              manager.GetProgress(5) == 1.0f,
+              "T86 Handle large delta time");
+
+        // T87 炉灶不能执行切菜操作
+        chopResult =
+            manager.StartChopping(6, itemManager);
+
+        Check(!chopResult.success,
+              "T87 Reject chopping on stove");
+
+        // T88 无效工位不能启动加工
+        chopResult =
+            manager.StartChopping(999, itemManager);
+
+        Check(!chopResult.success &&
+              chopResult.actionReason ==
+                  ActionDenialReason::kInvalidStation,
+              "T88 Reject invalid chopping station");
+
+        // T89 无效工位的加工进度为0
+        Check(manager.GetProgress(999) == 0.0f,
+              "T89 Invalid station progress");
+    }
+
+    // ========================================
+    // 五、炉灶加热与烧焦测试（T90～T105）
+    // ========================================
     {
         manager.Initialize(map);
         itemManager.Reset();
@@ -970,7 +1041,8 @@ int main()
         heldItem = stovePattyId;
 
         ActionResult stoveResult =
-            manager.PlaceItem(6, itemManager, heldItem);
+            manager.PlaceItem(
+                6, itemManager, heldItem);
 
         Check(stoveResult.success &&
               heldItem == kNoItem,
@@ -993,7 +1065,8 @@ int main()
               "T93 Patty remains unheated before five seconds");
 
         // T94 检查煎熟进度
-        Check(std::abs(manager.GetProgress(6) - 0.4f)
+        Check(std::abs(
+                  manager.GetProgress(6) - 0.4f)
                   < 0.0001f,
               "T94 Cooking progress");
 
@@ -1022,7 +1095,8 @@ int main()
               "T98 Continue heating cooked patty");
 
         // T99 检查烧焦进度
-        Check(std::abs(manager.GetProgress(6) - 0.4f)
+        Check(std::abs(
+                  manager.GetProgress(6) - 0.4f)
                   < 0.0001f,
               "T99 Burning progress");
 
@@ -1050,7 +1124,8 @@ int main()
 
         // T104 取回烧焦的肉饼
         stoveResult =
-            manager.TakeItem(6, itemManager, heldItem);
+            manager.TakeItem(
+                6, itemManager, heldItem);
 
         Check(stoveResult.success &&
               heldItem == stovePattyId &&
@@ -1064,8 +1139,11 @@ int main()
               manager.GetStation(6)->processState ==
                   StationProcessState::Idle,
               "T105 Reset stove after taking item");
+    }
 
-    // ===== 炉灶中断与重新加热测试 =====
+    // ========================================
+    // 六、炉灶中断与重新加热测试（T106～T114）
+    // ========================================
     {
         manager.Initialize(map);
         itemManager.Reset();
@@ -1086,7 +1164,8 @@ int main()
         manager.Update(2.0f, itemManager);
 
         ActionResult result =
-            manager.TakeItem(6, itemManager, heldItem);
+            manager.TakeItem(
+                6, itemManager, heldItem);
 
         Check(result.success &&
               heldItem == pattyId &&
@@ -1096,7 +1175,8 @@ int main()
 
         // T108 重新放入后从0秒开始
         result =
-            manager.PlaceItem(6, itemManager, heldItem);
+            manager.PlaceItem(
+                6, itemManager, heldItem);
 
         Check(result.success &&
               manager.GetStation(6)->elapsedTime == 0.0f,
@@ -1106,7 +1186,8 @@ int main()
         manager.Update(5.0f, itemManager);
 
         result =
-            manager.TakeItem(6, itemManager, heldItem);
+            manager.TakeItem(
+                6, itemManager, heldItem);
 
         Check(result.success &&
               heldItem == pattyId &&
@@ -1120,7 +1201,8 @@ int main()
 
         // T111 将煎熟的肉饼重新放入炉灶
         result =
-            manager.PlaceItem(6, itemManager, heldItem);
+            manager.PlaceItem(
+                6, itemManager, heldItem);
 
         Check(result.success &&
               manager.GetStation(6)->elapsedTime == 5.0f &&
@@ -1153,8 +1235,11 @@ int main()
                   StationProcessState::Burnt &&
               manager.GetStation(6)->elapsedTime == 10.0f,
               "T114 Replace burnt patty");
+    }
 
-    // ===== 多工位与异常时间测试 =====
+    // ========================================
+    // 七、多工位与异常时间测试（T115～T120）
+    // ========================================
     {
         manager.Initialize(map);
         itemManager.Reset();
@@ -1252,10 +1337,357 @@ int main()
                   StationProcessState::Burnt,
               "T120 Handle large delta time");
     }
-    }
+
+    // ========================================
+    // 八、垃圾桶功能测试（T121～T130）
+    // ========================================
+    {
+        manager.Initialize(map);
+        itemManager.Reset();
+        heldItem = kNoItem;
+
+        // T121 空手不能丢弃物品
+        ActionResult result =
+            manager.DiscardItem(
+                9, itemManager, heldItem);
+
+        Check(!result.success,
+              "T121 Reject discarding with empty hands");
+
+        // 创建普通食材
+        ItemId bunId =
+            itemManager.CreateIngredient(
+                IngredientKind::Bun);
+
+        heldItem = bunId;
+
+        // T122 非垃圾桶不能丢弃物品
+        result = manager.DiscardItem(
+            10, itemManager, heldItem);
+
+        Check(!result.success &&
+              heldItem == bunId &&
+              itemManager.HasItem(bunId),
+              "T122 Reject discarding on counter");
+
+        // T123 丢弃普通食材
+        result = manager.DiscardItem(
+            9, itemManager, heldItem);
+
+        Check(result.success,
+              "T123 Discard ingredient");
+
+        // T124 食材被删除
+        Check(!itemManager.HasItem(bunId),
+              "T124 Ingredient removed");
+
+        // T125 玩家手持槽清空
+        Check(heldItem == kNoItem,
+              "T125 Clear held item");
+
+        // 创建烧焦的肉饼
+        ItemId pattyId =
+            itemManager.CreateIngredient(
+                IngredientKind::Patty);
+
+        itemManager.CookIngredient(pattyId);
+        itemManager.BurnIngredient(pattyId);
+
+        heldItem = pattyId;
+
+        // T126 丢弃烧焦肉饼
+        result = manager.DiscardItem(
+            9, itemManager, heldItem);
+
+        Check(result.success &&
+              !itemManager.HasItem(pattyId),
+              "T126 Discard burnt patty");
+
+        // 创建空餐盘
+        ItemId plateId =
+            itemManager.CreatePlate();
+
+        heldItem = plateId;
+
+        // T127 丢弃空餐盘
+        result = manager.DiscardItem(
+            9, itemManager, heldItem);
+
+        Check(result.success &&
+              !itemManager.HasItem(plateId),
+              "T127 Discard empty plate");
+
+        // 创建装有食材的餐盘
+        plateId = itemManager.CreatePlate();
+
+        bunId = itemManager.CreateIngredient(
+            IngredientKind::Bun);
+
+        itemManager.AddIngredientToPlate(
+            plateId, bunId);
+
+        heldItem = plateId;
+
+        // T128 丢弃装有食材的餐盘
+        result = manager.DiscardItem(
+            9, itemManager, heldItem);
+
+        Check(result.success &&
+              !itemManager.HasItem(plateId),
+              "T128 Discard plate with ingredient");
+
+        // T129 盘内食材同时被删除
+        Check(!itemManager.HasItem(bunId),
+              "T129 Remove ingredients inside plate");
+
+        // T130 无效工位不能执行丢弃操作
+        result = manager.DiscardItem(
+            999, itemManager, heldItem);
+
+        Check(!result.success &&
+              result.actionReason ==
+                  ActionDenialReason::kInvalidStation,
+              "T130 Reject invalid trash station");
     }
 
+    // ========================================
+    // 九、装盘台功能测试（T131～T142）
+    // ========================================
+    {
+        manager.Initialize(map);
+        itemManager.Reset();
+        heldItem = kNoItem;
+
+        ItemId bunId =
+            itemManager.CreateIngredient(
+                IngredientKind::Bun);
+
+        heldItem = bunId;
+
+        // T131 空装盘台不能装盘
+        ActionResult result =
+            manager.AssembleDish(
+                7, itemManager, heldItem);
+
+        Check(!result.success &&
+              heldItem == bunId,
+              "T131 Reject assembly without plate");
+
+        // 创建并放置餐盘
+        ItemId plateId =
+            itemManager.CreatePlate();
+
+        heldItem = plateId;
+
+        // T132 将餐盘放入装盘台
+        Check(manager.PlaceItem(
+                  7, itemManager, heldItem).success,
+              "T132 Place plate on plate station");
+
+        // T133 将面包胚装入餐盘
+        heldItem = bunId;
+
+        result = manager.AssembleDish(
+            7, itemManager, heldItem);
+
+        Check(result.success,
+              "T133 Add bun to plate");
+
+        // T134 装盘后清空手持槽
+        Check(heldItem == kNoItem,
+              "T134 Clear held ingredient");
+
+        // T135 检查餐盘内食材数量
+        Check(itemManager.GetPlateContents(
+                  plateId)->ingredients.size() == 1,
+              "T135 Check plate contents");
+
+        // 创建生肉饼
+        ItemId pattyId =
+            itemManager.CreateIngredient(
+                IngredientKind::Patty);
+
+        heldItem = pattyId;
+
+        // T136 生肉饼不能装盘
+        result = manager.AssembleDish(
+            7, itemManager, heldItem);
+
+        Check(!result.success &&
+              heldItem == pattyId,
+              "T136 Reject raw patty");
+
+        // T137 熟肉饼可以装盘
+        itemManager.CookIngredient(pattyId);
+
+        result = manager.AssembleDish(
+            7, itemManager, heldItem);
+
+        Check(result.success,
+              "T137 Add cooked patty");
+
+        // T138 检查餐盘内两份食材
+        Check(itemManager.GetPlateContents(
+                  plateId)->ingredients.size() == 2,
+              "T138 Plate contains two ingredients");
+
+        // 创建重复面包胚
+        ItemId duplicateBun =
+            itemManager.CreateIngredient(
+                IngredientKind::Bun);
+
+        heldItem = duplicateBun;
+
+        // T139 拒绝重复食材
+        result = manager.AssembleDish(
+            7, itemManager, heldItem);
+
+        Check(!result.success &&
+              heldItem == duplicateBun,
+              "T139 Reject duplicate ingredient");
+
+        // T140 装盘失败后餐盘内容不变
+        Check(itemManager.GetPlateContents(
+                  plateId)->ingredients.size() == 2,
+              "T140 Preserve plate after failed assembly");
+
+        // 清理手持的重复面包胚
+        manager.DiscardItem(
+            9, itemManager, heldItem);
+
+        // T141 取回装好的餐盘
+        result = manager.TakeItem(
+            7, itemManager, heldItem);
+
+        Check(result.success &&
+              heldItem == plateId,
+              "T141 Take assembled plate");
+
+        // T142 取回后装盘台为空
+        Check(manager.GetStation(7)->IsEmpty(),
+              "T142 Plate station becomes empty");
+    }
+
+    // ========================================
+    // 十、出餐口功能测试（T143～T154）
+    // ========================================
+    {
+        manager.Initialize(map);
+        itemManager.Reset();
+        heldItem = kNoItem;
+
+        DishInfo dish;
+
+        // T143 空手不能出餐
+        ActionResult result =
+            manager.CheckServingDish(
+                8, itemManager, heldItem, dish);
+
+        Check(!result.success,
+              "T143 Reject serving with empty hands");
+
+        // 创建面包胚
+        ItemId bunId =
+            itemManager.CreateIngredient(
+                IngredientKind::Bun);
+
+        heldItem = bunId;
+
+        // T144 单独食材不能出餐
+        result = manager.CheckServingDish(
+            8, itemManager, heldItem, dish);
+
+        Check(!result.success,
+              "T144 Reject serving ingredient");
+
+        // 创建餐盘
+        ItemId plateId =
+            itemManager.CreatePlate();
+
+        heldItem = plateId;
+
+        // T145 空餐盘不能出餐
+        result = manager.CheckServingDish(
+            8, itemManager, heldItem, dish);
+
+        Check(!result.success,
+              "T145 Reject empty plate");
+
+        // 将面包胚加入餐盘
+        itemManager.AddIngredientToPlate(
+            plateId, bunId);
+
+        // T146 不完整菜品不能出餐
+        result = manager.CheckServingDish(
+            8, itemManager, heldItem, dish);
+
+        Check(!result.success &&
+              result.actionReason ==
+                  ActionDenialReason::kDishIncomplete,
+              "T146 Reject incomplete dish");
+
+        // 创建并加工肉饼
+        ItemId pattyId =
+            itemManager.CreateIngredient(
+                IngredientKind::Patty);
+
+        itemManager.CookIngredient(pattyId);
+
+        itemManager.AddIngredientToPlate(
+            plateId, pattyId);
+
+        // T147 完整汉堡通过出餐检查
+        result = manager.CheckServingDish(
+            8, itemManager, heldItem, dish);
+
+        Check(result.success,
+              "T147 Accept completed burger");
+
+        // T148 检查菜品信息
+        Check(dish.completed &&
+              !dish.burnt &&
+              dish.recipeId != kNoRecipe,
+              "T148 Check dish information");
+
+        // T149 检查出餐不会改变手持物品
+        Check(heldItem == plateId,
+              "T149 Preserve held plate");
+
+        // T150 检查出餐不会提前删除食材
+        Check(itemManager.HasItem(bunId) &&
+              itemManager.HasItem(pattyId) &&
+              itemManager.GetPlateContents(
+                  plateId)->ingredients.size() == 2,
+              "T150 Preserve dish before order matching");
+
+        // T151 非出餐口不能提交菜品
+        result = manager.CheckServingDish(
+            10, itemManager, heldItem, dish);
+
+        Check(!result.success,
+              "T151 Reject serving on counter");
+
+        // T152 模拟订单匹配成功后的清盘
+        Check(itemManager.ClearPlate(plateId),
+              "T152 Clear plate after delivery");
+
+        // T153 清盘后保留餐盘
+        Check(itemManager.HasItem(plateId) &&
+              heldItem == plateId &&
+              itemManager.GetPlateContents(
+                  plateId)->ingredients.empty(),
+              "T153 Preserve empty plate");
+
+        // T154 已交付的食材被删除
+        Check(!itemManager.HasItem(bunId) &&
+              !itemManager.HasItem(pattyId),
+              "T154 Remove delivered ingredients");
+    }
+
+    // ========================================
     // 输出测试结果
+    // ========================================
+
     cout << endl;
     cout << "===== Test Summary =====" << endl;
     cout << "Passed: " << passed << endl;

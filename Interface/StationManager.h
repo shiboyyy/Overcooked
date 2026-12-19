@@ -66,6 +66,17 @@ public:
     // 查询指定工位的加工进度（0~1）
     float GetProgress(StationId id) const;
 
+    // ===== 垃圾桶、装盘台与出餐功能 =====
+
+    // 丢弃玩家手持物品
+    ActionResult DiscardItem(StationId id,ItemManager& itemManager,ItemId& heldItem);
+
+    // 将手持食材加入工位上的餐盘
+    ActionResult AssembleDish(StationId id,ItemManager& itemManager,ItemId& heldItem);
+
+    // 检查玩家手中的菜品是否满足出餐条件
+    ActionResult CheckServingDish(StationId id,const ItemManager& itemManager,ItemId heldItem,DishInfo& dish) const;
+
 private:
 
     // 保存所有工位及其运行状态
