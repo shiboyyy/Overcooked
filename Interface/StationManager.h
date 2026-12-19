@@ -36,6 +36,14 @@ public:
     // 设置食材箱供应的食材种类
     ActionResult SetCrateIngredient(StationId id,IngredientKind ingredient);
 
+    // ===== 物品转移功能 =====
+
+    // 将玩家持有的物品放置到指定工位
+    ActionResult PlaceItem(StationId id,ItemManager& itemManager,ItemId& heldItem);
+
+    // 从指定工位取回物品
+    ActionResult TakeItem(StationId id,ItemManager& itemManager,ItemId& heldItem);
+
     // 重置工位运行状态，保留工位配置
     void Reset();
 
@@ -47,6 +55,17 @@ public:
     // 从装盘台获取空餐盘
     ActionResult SupplyPlate(StationId id,ItemManager& itemManager,ItemId& heldItem);
 
+    // ===== 切菜台加工功能 =====
+
+    // 开始切配食材
+    ActionResult StartChopping(StationId id,ItemManager& itemManager);
+
+    // 更新所有工位的加工状态
+    void Update(float deltaTime,ItemManager& itemManager);
+
+    // 查询指定工位的加工进度（0~1）
+    float GetProgress(StationId id) const;
+
 private:
 
     // 保存所有工位及其运行状态
@@ -54,6 +73,9 @@ private:
 
     // 获取可修改的工位状态，仅供内部使用
     StationState* GetMutableStation(StationId id);
+
+    // 切菜所需时间，单位为秒
+    static const float kChopTime;
 };
 
 } // namespace overcooked
