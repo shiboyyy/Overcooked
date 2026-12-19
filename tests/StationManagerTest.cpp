@@ -69,6 +69,182 @@ MapDefinition CreateTestMap()
     return map;
 }
 
+// 初始化完整烹饪流程的测试环境
+bool InitializeCookingTest(
+    StationManager& manager,
+    ItemManager& itemManager,
+    const MapDefinition& map,
+    ItemId& heldItem)
+{
+    if (!manager.Initialize(map))
+    {
+        return false;
+    }
+
+    itemManager.Reset();
+    heldItem = kNoItem;
+
+    return manager.SetCrateIngredient(
+               1, IngredientKind::Bun).success &&
+           manager.SetCrateIngredient(
+               2, IngredientKind::Lettuce).success &&
+           manager.SetCrateIngredient(
+               3, IngredientKind::Tomato).success &&
+           manager.SetCrateIngredient(
+               4, IngredientKind::Patty).success;
+}
+
+// 完成一种食材从获取、加工到装盘的过程
+bool PrepareIngredient(
+    StationManager& manager,
+    ItemManager& itemManager,
+    StationId crateId,
+    ItemId& heldItem)
+{
+    // 从食材箱获取食材
+    if (!manager.SupplyIngredient(
+            crateId, itemManager, heldItem).success)
+    {
+        return false;
+    }
+
+    const ItemState* item =
+        itemManager.GetItem(heldItem);
+
+    if (item == nullptr)
+    {
+        return false;
+    }
+
+    IngredientKind ingredient = item->ingredient;
+
+    // 生菜和番茄需要切配
+    if (ingredient == IngredientKind::Lettuce ||
+        ingredient == IngredientKind::Tomato)
+    {
+        // 将食材放入切菜台
+        if (!manager.PlaceItem(
+                5, itemManager, heldItem).success)
+        {
+            return false;
+        }
+
+        // 开始切菜
+        if (!manager.StartChopping(
+                5, itemManager).success)
+        {
+            return false;
+        }
+
+        // 推进加工时间
+        manager.Update(3.0f, itemManager);
+
+        // 取回切好的食材
+        if (!manager.TakeItem(
+                5, itemManager, heldItem).success)
+        {
+            return false;
+        }
+    }
+
+    // 肉饼需要煎熟
+    else if (ingredient == IngredientKind::Patty)
+    {
+        // 放入炉灶，自动开始加热
+        if (!manager.PlaceItem(
+                6, itemManager, heldItem).success)
+        {
+            return false;
+        }
+
+        // 加热5秒
+        manager.Update(5.0f, itemManager);
+
+        // 取回煎熟的肉饼
+        if (!manager.TakeItem(
+                6, itemManager, heldItem).success)
+        {
+            return false;
+        }
+    }
+
+    // 面包胚不需要加工
+
+    // 检查食材是否已经达到装盘条件
+    if (!itemManager.IsIngredientReady(heldItem))
+    {
+        return false;
+    }
+
+    // 将食材加入装盘台上的餐盘
+    return manager.AssembleDish(
+               7, itemManager, heldItem).success &&
+           heldItem == kNoItem;
+}
+
+// 根据指定食材制作汉堡
+// withLettuce：是否添加生菜
+// withTomato：是否添加番茄
+bool MakeBurger(
+    StationManager& manager,
+    ItemManager& itemManager,
+    ItemId& heldItem,
+    bool withLettuce,
+    bool withTomato)
+{
+    // 获取空餐盘
+    if (!manager.SupplyPlate(
+            7, itemManager, heldItem).success)
+    {
+        return false;
+    }
+
+    // 将餐盘放入装盘台
+    if (!manager.PlaceItem(
+            7, itemManager, heldItem).success)
+    {
+        return false;
+    }
+
+    // 添加面包胚
+    if (!PrepareIngredient(
+            manager, itemManager, 1, heldItem))
+    {
+        return false;
+    }
+
+    // 添加肉饼
+    if (!PrepareIngredient(
+            manager, itemManager, 4, heldItem))
+    {
+        return false;
+    }
+
+    // 根据需要添加生菜
+    if (withLettuce)
+    {
+        if (!PrepareIngredient(
+                manager, itemManager, 2, heldItem))
+        {
+            return false;
+        }
+    }
+
+    // 根据需要添加番茄
+    if (withTomato)
+    {
+        if (!PrepareIngredient(
+                manager, itemManager, 3, heldItem))
+        {
+            return false;
+        }
+    }
+
+    // 从装盘台取回完整汉堡
+    return manager.TakeItem(
+        7, itemManager, heldItem).success;
+}
+
 int main()
 {
     // 公共测试对象
@@ -1683,6 +1859,485 @@ int main()
               !itemManager.HasItem(pattyId),
               "T154 Remove delivered ingredients");
     }
+
+// ========================================
+// 十一、四种汉堡完整制作流程测试
+// T155～T170
+// ========================================
+{
+    bool lettuceOptions[] = {
+        false, true, false, true
+    };
+
+    bool tomatoOptions[] = {
+        false, false, true, true
+    };
+
+    int expectedCounts[] = {
+        2, 3, 3, 4
+    };
+
+    const char* makeNames[] = {
+        "T155 Make basic burger",
+        "T159 Make lettuce burger",
+        "T163 Make tomato burger",
+        "T167 Make deluxe burger"
+    };
+
+    const char* countNames[] = {
+        "T156 Basic burger ingredient count",
+        "T160 Lettuce burger ingredient count",
+        "T164 Tomato burger ingredient count",
+        "T168 Deluxe burger ingredient count"
+    };
+
+    const char* servingNames[] = {
+        "T157 Serve basic burger",
+        "T161 Serve lettuce burger",
+        "T165 Serve tomato burger",
+        "T169 Serve deluxe burger"
+    };
+
+    const char* stateNames[] = {
+        "T158 Basic burger station states",
+        "T162 Lettuce burger station states",
+        "T166 Tomato burger station states",
+        "T170 Deluxe burger station states"
+    };
+
+    // 保存四种菜品的编号，供后续检查
+    RecipeId recipeIds[4] = {
+        kNoRecipe, kNoRecipe,
+        kNoRecipe, kNoRecipe
+    };
+
+    for (int i = 0; i < 4; i++)
+    {
+        // 每次制作前重新初始化
+        bool initialized = InitializeCookingTest(
+            manager, itemManager, map, heldItem);
+
+        // 制作对应种类的汉堡
+        bool made = initialized &&
+            MakeBurger(
+                manager,
+                itemManager,
+                heldItem,
+                lettuceOptions[i],
+                tomatoOptions[i]);
+
+        Check(made, makeNames[i]);
+
+        // 检查餐盘内的食材数量
+        const PlateContents* plate =
+            itemManager.GetPlateContents(heldItem);
+
+        Check(made &&
+              plate != nullptr &&
+              plate->ingredients.size() ==
+                  expectedCounts[i],
+              countNames[i]);
+
+        // 检查菜品是否可以出餐
+        DishInfo dish;
+
+        ActionResult result =
+            manager.CheckServingDish(
+                8, itemManager, heldItem, dish);
+
+        Check(made &&
+              result.success &&
+              dish.completed &&
+              !dish.burnt &&
+              dish.recipeId != kNoRecipe,
+              servingNames[i]);
+
+        if (result.success)
+        {
+            recipeIds[i] = dish.recipeId;
+        }
+
+        // 检查加工工位是否已经恢复为空闲
+        const StationState* board =
+            manager.GetStation(5);
+
+        const StationState* stove =
+            manager.GetStation(6);
+
+        const StationState* plateStation =
+            manager.GetStation(7);
+
+        Check(made &&
+              board != nullptr &&
+              stove != nullptr &&
+              plateStation != nullptr &&
+              board->IsEmpty() &&
+              stove->IsEmpty() &&
+              plateStation->IsEmpty() &&
+              board->processState ==
+                  StationProcessState::Idle &&
+              stove->processState ==
+                  StationProcessState::Idle &&
+              board->elapsedTime == 0.0f &&
+              stove->elapsedTime == 0.0f,
+              stateNames[i]);
+    }
+
+    // T171 四种汉堡应当对应不同的菜谱编号
+    bool differentRecipes = true;
+
+    for (int i = 0; i < 4; i++)
+    {
+        if (recipeIds[i] == kNoRecipe)
+        {
+            differentRecipes = false;
+        }
+
+        for (int j = i + 1; j < 4; j++)
+        {
+            if (recipeIds[i] == recipeIds[j])
+            {
+                differentRecipes = false;
+            }
+        }
+    }
+
+    Check(differentRecipes,
+          "T171 Four different burger recipes");
+}
+
+// ========================================
+// 十二、异常烹饪流程恢复测试
+// T172～T180
+// ========================================
+{
+    bool initialized = InitializeCookingTest(
+        manager, itemManager, map, heldItem);
+
+    // T172 获取餐盘并放入装盘台
+    bool plateReady = initialized &&
+        manager.SupplyPlate(
+            7, itemManager, heldItem).success &&
+        manager.PlaceItem(
+            7, itemManager, heldItem).success;
+
+    Check(plateReady,
+          "T172 Prepare plate");
+
+    // T173 添加面包胚
+    Check(PrepareIngredient(
+              manager, itemManager, 1, heldItem),
+          "T173 Add bun");
+
+    // T174 获取肉饼并放入炉灶
+    bool pattyPlaced =
+        manager.SupplyIngredient(
+            4, itemManager, heldItem).success &&
+        manager.PlaceItem(
+            6, itemManager, heldItem).success;
+
+    Check(pattyPlaced,
+          "T174 Place raw patty");
+
+    // T175 肉饼烧焦
+    manager.Update(10.0f, itemManager);
+
+    Check(manager.GetStation(6)->processState ==
+              StationProcessState::Burnt,
+          "T175 Patty becomes burnt");
+
+    // T176 取回烧焦肉饼
+    ActionResult result =
+        manager.TakeItem(
+            6, itemManager, heldItem);
+
+    ItemId burntPattyId = heldItem;
+
+    const ItemState* burntPatty =
+        itemManager.GetItem(burntPattyId);
+
+    Check(result.success &&
+          burntPatty != nullptr &&
+          burntPatty->heatState == HeatState::Burnt,
+          "T176 Take burnt patty");
+
+    // T177 烧焦肉饼不能装盘
+    result = manager.AssembleDish(
+        7, itemManager, heldItem);
+
+    Check(!result.success &&
+          heldItem == burntPattyId,
+          "T177 Reject burnt patty");
+
+    // T178 丢弃烧焦肉饼
+    result = manager.DiscardItem(
+        9, itemManager, heldItem);
+
+    Check(result.success &&
+          heldItem == kNoItem &&
+          !itemManager.HasItem(burntPattyId),
+          "T178 Discard burnt patty");
+
+    // T179 重新获取肉饼、加工并装盘
+    Check(PrepareIngredient(
+              manager, itemManager, 4, heldItem),
+          "T179 Prepare replacement patty");
+
+    // T180 取回汉堡并进行出餐检查
+    DishInfo dish;
+
+    bool served =
+        manager.TakeItem(
+            7, itemManager, heldItem).success &&
+        manager.CheckServingDish(
+            8, itemManager, heldItem, dish).success;
+
+    Check(served &&
+          dish.completed &&
+          !dish.burnt,
+          "T180 Recover and serve burger");
+}
+
+// ========================================
+// 十三、连续出餐与餐盘重复使用测试
+// T181～T190
+// ========================================
+{
+    bool initialized = InitializeCookingTest(
+        manager, itemManager, map, heldItem);
+
+    // T181 制作第一个汉堡
+    bool firstMade = initialized &&
+        MakeBurger(
+            manager, itemManager,
+            heldItem, false, false);
+
+    Check(firstMade,
+          "T181 Make first burger");
+
+    ItemId reusablePlateId = heldItem;
+
+    // T182 第一次出餐检查
+    DishInfo firstDish;
+
+    ActionResult result =
+        manager.CheckServingDish(
+            8, itemManager, heldItem, firstDish);
+
+    Check(result.success &&
+          firstDish.completed,
+          "T182 Serve first burger");
+
+    // 保存第一个汉堡的食材编号
+    vector<ItemId> firstIngredients;
+
+    const PlateContents* firstPlate =
+        itemManager.GetPlateContents(
+            reusablePlateId);
+
+    if (firstPlate != nullptr)
+    {
+        firstIngredients = firstPlate->ingredients;
+    }
+
+    // T183 模拟订单成功后的清盘
+    Check(itemManager.ClearPlate(reusablePlateId),
+          "T183 Clear first burger");
+
+    // T184 第一个汉堡的食材全部删除
+    bool allRemoved =
+        firstIngredients.size() == 2;
+
+    for (int i = 0;
+         i < static_cast<int>(firstIngredients.size());
+         i++)
+    {
+        if (itemManager.HasItem(firstIngredients[i]))
+        {
+            allRemoved = false;
+        }
+    }
+
+    Check(allRemoved,
+          "T184 Remove first burger ingredients");
+
+    // T185 餐盘仍然存在且为空
+    const PlateContents* emptyPlate =
+        itemManager.GetPlateContents(
+            reusablePlateId);
+
+    Check(heldItem == reusablePlateId &&
+          itemManager.HasItem(reusablePlateId) &&
+          emptyPlate != nullptr &&
+          emptyPlate->ingredients.empty(),
+          "T185 Preserve reusable plate");
+
+    // T186 将原来的餐盘重新放入装盘台
+    result = manager.PlaceItem(
+        7, itemManager, heldItem);
+
+    Check(result.success &&
+          heldItem == kNoItem,
+          "T186 Reuse original plate");
+
+    // T187 制作第二个汉堡
+    bool secondPrepared =
+        PrepareIngredient(
+            manager, itemManager, 1, heldItem) &&
+        PrepareIngredient(
+            manager, itemManager, 4, heldItem) &&
+        PrepareIngredient(
+            manager, itemManager, 2, heldItem) &&
+        PrepareIngredient(
+            manager, itemManager, 3, heldItem);
+
+    Check(secondPrepared,
+          "T187 Prepare second burger");
+
+    // T188 取回第二个汉堡
+    result = manager.TakeItem(
+        7, itemManager, heldItem);
+
+    Check(result.success &&
+          heldItem == reusablePlateId,
+          "T188 Take reused plate");
+
+    // T189 检查第二个汉堡
+    const PlateContents* secondPlate =
+        itemManager.GetPlateContents(heldItem);
+
+    Check(secondPlate != nullptr &&
+          secondPlate->ingredients.size() == 4,
+          "T189 Second burger ingredient count");
+
+    // T190 第二次出餐检查
+    DishInfo secondDish;
+
+    result = manager.CheckServingDish(
+        8, itemManager, heldItem, secondDish);
+
+    Check(result.success &&
+          secondDish.completed &&
+          !secondDish.burnt &&
+          firstDish.recipeId != kNoRecipe &&
+          secondDish.recipeId != firstDish.recipeId,
+          "T190 Serve second burger");
+}
+
+// ========================================
+// 十四、游戏重置测试
+// T191～T200
+// ========================================
+{
+    bool initialized = InitializeCookingTest(
+        manager, itemManager, map, heldItem);
+
+    // T191 获取餐盘并放入装盘台
+    bool platePlaced = initialized &&
+        manager.SupplyPlate(
+            7, itemManager, heldItem).success &&
+        manager.PlaceItem(
+            7, itemManager, heldItem).success;
+
+    Check(platePlaced,
+          "T191 Place plate before reset");
+
+    ItemId oldPlateId =
+        manager.GetStation(7)->itemId;
+
+    // T192 获取肉饼并开始加热
+    bool pattyPlaced =
+        manager.SupplyIngredient(
+            4, itemManager, heldItem).success &&
+        manager.PlaceItem(
+            6, itemManager, heldItem).success;
+
+    Check(pattyPlaced,
+          "T192 Start cooking before reset");
+
+    ItemId oldPattyId =
+        manager.GetStation(6)->itemId;
+
+    // T193 加热2秒
+    manager.Update(2.0f, itemManager);
+
+    Check(manager.GetStation(6)->elapsedTime == 2.0f,
+          "T193 Cooking progress before reset");
+
+    // 模拟游戏重新开始
+    manager.Reset();
+    itemManager.Reset();
+    heldItem = kNoItem;
+
+    // T194 检查所有工位是否清空
+    bool allEmpty = true;
+
+    for (const auto& entry :
+         manager.GetAllStations())
+    {
+        if (!entry.second.IsEmpty())
+        {
+            allEmpty = false;
+        }
+    }
+
+    Check(allEmpty,
+          "T194 All stations empty after reset");
+
+    // T195 检查所有工位的加工状态
+    bool allIdle = true;
+
+    for (const auto& entry :
+         manager.GetAllStations())
+    {
+        if (entry.second.processState !=
+                StationProcessState::Idle ||
+            entry.second.elapsedTime != 0.0f)
+        {
+            allIdle = false;
+        }
+    }
+
+    Check(allIdle,
+          "T195 All station timers reset");
+
+    // T196 上一局餐盘已删除
+    Check(!itemManager.HasItem(oldPlateId),
+          "T196 Old plate removed");
+
+    // T197 上一局肉饼已删除
+    Check(!itemManager.HasItem(oldPattyId),
+          "T197 Old patty removed");
+
+    // T198 食材箱配置仍然保留
+    Check(manager.GetStation(1)->supplyIngredient ==
+              IngredientKind::Bun &&
+          manager.GetStation(2)->supplyIngredient ==
+              IngredientKind::Lettuce &&
+          manager.GetStation(3)->supplyIngredient ==
+              IngredientKind::Tomato &&
+          manager.GetStation(4)->supplyIngredient ==
+              IngredientKind::Patty,
+          "T198 Crate configuration preserved");
+
+    // T199 重置后能够重新制作汉堡
+    Check(MakeBurger(
+              manager, itemManager,
+              heldItem, true, true),
+          "T199 Make burger after reset");
+
+    // T200 重置后能够正常出餐
+    DishInfo dish;
+
+    ActionResult result =
+        manager.CheckServingDish(
+            8, itemManager, heldItem, dish);
+
+    Check(result.success &&
+          dish.completed &&
+          !dish.burnt,
+          "T200 Serve burger after reset");
+}
 
     // ========================================
     // 输出测试结果
