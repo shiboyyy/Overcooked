@@ -956,6 +956,304 @@ int main()
     // T89 无效工位的加工进度为0
     Check(manager.GetProgress(999) == 0.0f,
           "T89 Invalid station progress");
+    // ===== 炉灶加热与烧焦测试 =====
+    {
+        manager.Initialize(map);
+        itemManager.Reset();
+        heldItem = kNoItem;
+
+        ItemId stovePattyId =
+            itemManager.CreateIngredient(
+                IngredientKind::Patty);
+
+        // T90 放入生肉饼
+        heldItem = stovePattyId;
+
+        ActionResult stoveResult =
+            manager.PlaceItem(6, itemManager, heldItem);
+
+        Check(stoveResult.success &&
+              heldItem == kNoItem,
+              "T90 Place patty on stove");
+
+        // T91 放入后自动开始加热
+        Check(manager.GetStation(6)->processState ==
+                  StationProcessState::Processing,
+              "T91 Start heating automatically");
+
+        // T92 初始加热时间为0
+        Check(manager.GetStation(6)->elapsedTime == 0.0f,
+              "T92 Initial heating time");
+
+        // T93 加热2秒
+        manager.Update(2.0f, itemManager);
+
+        Check(itemManager.GetItem(stovePattyId)->heatState ==
+                  HeatState::Unheated,
+              "T93 Patty remains unheated before five seconds");
+
+        // T94 检查煎熟进度
+        Check(std::abs(manager.GetProgress(6) - 0.4f)
+                  < 0.0001f,
+              "T94 Cooking progress");
+
+        // T95 累计加热5秒
+        manager.Update(3.0f, itemManager);
+
+        Check(itemManager.GetItem(stovePattyId)->heatState ==
+                  HeatState::Cooked,
+              "T95 Patty cooked after five seconds");
+
+        // T96 检查炉灶完成状态
+        Check(manager.GetStation(6)->processState ==
+                  StationProcessState::Finished,
+              "T96 Stove finished state");
+
+        // T97 煎熟后进入烧焦进度
+        Check(manager.GetProgress(6) == 0.0f,
+              "T97 Start burning progress");
+
+        // T98 煎熟后继续加热2秒
+        manager.Update(2.0f, itemManager);
+
+        Check(manager.GetStation(6)->elapsedTime == 7.0f &&
+              itemManager.GetItem(stovePattyId)->heatState ==
+                  HeatState::Cooked,
+              "T98 Continue heating cooked patty");
+
+        // T99 检查烧焦进度
+        Check(std::abs(manager.GetProgress(6) - 0.4f)
+                  < 0.0001f,
+              "T99 Burning progress");
+
+        // T100 累计加热10秒
+        manager.Update(3.0f, itemManager);
+
+        Check(itemManager.GetItem(stovePattyId)->heatState ==
+                  HeatState::Burnt,
+              "T100 Patty burnt after ten seconds");
+
+        // T101 检查烧焦工位状态
+        Check(manager.GetStation(6)->processState ==
+                  StationProcessState::Burnt,
+              "T101 Stove burnt state");
+
+        // T102 烧焦后停止计时
+        manager.Update(5.0f, itemManager);
+
+        Check(manager.GetStation(6)->elapsedTime == 10.0f,
+              "T102 Stop heating after burning");
+
+        // T103 烧焦进度为100%
+        Check(manager.GetProgress(6) == 1.0f,
+              "T103 Full burning progress");
+
+        // T104 取回烧焦的肉饼
+        stoveResult =
+            manager.TakeItem(6, itemManager, heldItem);
+
+        Check(stoveResult.success &&
+              heldItem == stovePattyId &&
+              itemManager.GetItem(heldItem)->heatState ==
+                  HeatState::Burnt,
+              "T104 Take burnt patty");
+
+        // T105 取回后炉灶恢复空闲
+        Check(manager.GetStation(6)->IsEmpty() &&
+              manager.GetStation(6)->elapsedTime == 0.0f &&
+              manager.GetStation(6)->processState ==
+                  StationProcessState::Idle,
+              "T105 Reset stove after taking item");
+
+    // ===== 炉灶中断与重新加热测试 =====
+    {
+        manager.Initialize(map);
+        itemManager.Reset();
+        heldItem = kNoItem;
+
+        ItemId pattyId =
+            itemManager.CreateIngredient(
+                IngredientKind::Patty);
+
+        heldItem = pattyId;
+
+        // T106 开始加热
+        Check(manager.PlaceItem(
+                  6, itemManager, heldItem).success,
+              "T106 Start heating patty");
+
+        // T107 未煎熟时取回肉饼
+        manager.Update(2.0f, itemManager);
+
+        ActionResult result =
+            manager.TakeItem(6, itemManager, heldItem);
+
+        Check(result.success &&
+              heldItem == pattyId &&
+              itemManager.GetItem(pattyId)->heatState ==
+                  HeatState::Unheated,
+              "T107 Interrupt heating");
+
+        // T108 重新放入后从0秒开始
+        result =
+            manager.PlaceItem(6, itemManager, heldItem);
+
+        Check(result.success &&
+              manager.GetStation(6)->elapsedTime == 0.0f,
+              "T108 Restart heating from zero");
+
+        // T109 煎熟后及时取回
+        manager.Update(5.0f, itemManager);
+
+        result =
+            manager.TakeItem(6, itemManager, heldItem);
+
+        Check(result.success &&
+              heldItem == pattyId &&
+              itemManager.GetItem(pattyId)->heatState ==
+                  HeatState::Cooked,
+              "T109 Take cooked patty");
+
+        // T110 已煎熟肉饼可以用于装盘
+        Check(itemManager.IsIngredientReady(pattyId),
+              "T110 Cooked patty is ready");
+
+        // T111 将煎熟的肉饼重新放入炉灶
+        result =
+            manager.PlaceItem(6, itemManager, heldItem);
+
+        Check(result.success &&
+              manager.GetStation(6)->elapsedTime == 5.0f &&
+              manager.GetStation(6)->processState ==
+                  StationProcessState::Finished,
+              "T111 Replace cooked patty on stove");
+
+        // T112 再加热5秒后烧焦
+        manager.Update(5.0f, itemManager);
+
+        Check(itemManager.GetItem(pattyId)->heatState ==
+                  HeatState::Burnt,
+              "T112 Burn previously cooked patty");
+
+        // T113 烧焦肉饼不能用于装盘
+        Check(!itemManager.IsIngredientReady(pattyId),
+              "T113 Burnt patty is not ready");
+
+        // T114 重新放入烧焦肉饼
+        bool taken =
+            manager.TakeItem(
+                6, itemManager, heldItem).success;
+
+        bool placed =
+            manager.PlaceItem(
+                6, itemManager, heldItem).success;
+
+        Check(taken && placed &&
+              manager.GetStation(6)->processState ==
+                  StationProcessState::Burnt &&
+              manager.GetStation(6)->elapsedTime == 10.0f,
+              "T114 Replace burnt patty");
+
+    // ===== 多工位与异常时间测试 =====
+    {
+        manager.Initialize(map);
+        itemManager.Reset();
+        heldItem = kNoItem;
+
+        ItemId pattyId =
+            itemManager.CreateIngredient(
+                IngredientKind::Patty);
+
+        ItemId lettuceId =
+            itemManager.CreateIngredient(
+                IngredientKind::Lettuce);
+
+        // 将肉饼放入炉灶
+        heldItem = pattyId;
+
+        bool pattyPlaced =
+            manager.PlaceItem(
+                6, itemManager, heldItem).success;
+
+        // 将生菜放入切菜台
+        heldItem = lettuceId;
+
+        bool lettucePlaced =
+            manager.PlaceItem(
+                5, itemManager, heldItem).success;
+
+        bool choppingStarted =
+            manager.StartChopping(
+                5, itemManager).success;
+
+        // T115 两个工位同时加工
+        Check(pattyPlaced &&
+              lettucePlaced &&
+              choppingStarted,
+              "T115 Start two stations simultaneously");
+
+        // T116 无效时间不影响加工
+        manager.Update(-1.0f, itemManager);
+        manager.Update(0.0f, itemManager);
+
+        Check(manager.GetStation(5)->elapsedTime == 0.0f &&
+              manager.GetStation(6)->elapsedTime == 0.0f,
+              "T116 Ignore invalid time for both stations");
+
+        // T117 统一推进两个工位的时间
+        manager.Update(3.0f, itemManager);
+
+        Check(itemManager.GetItem(lettuceId)->cutState ==
+                  CutState::Chopped &&
+              itemManager.GetItem(pattyId)->heatState ==
+                  HeatState::Unheated,
+              "T117 Chopping finishes before cooking");
+
+        // T118 肉饼煎熟，切菜台停止计时
+        manager.Update(2.0f, itemManager);
+
+        Check(itemManager.GetItem(pattyId)->heatState ==
+                  HeatState::Cooked &&
+              manager.GetStation(5)->elapsedTime == 3.0f,
+              "T118 Independent station timers");
+
+        // T119 肉饼烧焦不影响生菜
+        manager.Update(5.0f, itemManager);
+
+        Check(itemManager.GetItem(pattyId)->heatState ==
+                  HeatState::Burnt &&
+              itemManager.GetItem(lettuceId)->cutState ==
+                  CutState::Chopped,
+              "T119 Burning does not affect chopping");
+
+        // 重新初始化，测试单次更新时间过大
+        manager.Initialize(map);
+        itemManager.Reset();
+
+        heldItem =
+            itemManager.CreateIngredient(
+                IngredientKind::Patty);
+
+        ItemId largeDeltaPattyId = heldItem;
+
+        bool largeDeltaPlaced =
+            manager.PlaceItem(
+                6, itemManager, heldItem).success;
+
+        // T120 单次更新12秒
+        manager.Update(12.0f, itemManager);
+
+        Check(largeDeltaPlaced &&
+              itemManager.GetItem(
+                  largeDeltaPattyId)->heatState ==
+                  HeatState::Burnt &&
+              manager.GetStation(6)->elapsedTime == 10.0f &&
+              manager.GetStation(6)->processState ==
+                  StationProcessState::Burnt,
+              "T120 Handle large delta time");
+    }
+    }
+    }
 
     // 输出测试结果
     cout << endl;

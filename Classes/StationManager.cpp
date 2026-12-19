@@ -10,13 +10,16 @@
 #include <algorithm>
 #include <cmath>
 
-namespace overcooked {
-
-    const float StationManager::kChopTime = 3.0f;//切菜所需时间
+namespace overcooked 
+{
+    
+    // 食材加工时间，单位为秒
+    const float StationManager::kChopTime = 3.0f;
+    const float StationManager::kCookTime = 5.0f;
+    const float StationManager::kBurnTime = 10.0f;
 
     // 根据地图初始化所有工位
-    bool StationManager::Initialize(
-        const MapDefinition& map)
+    bool StationManager::Initialize(const MapDefinition& map)
     {
         // 临时保存新地图的工位
         std::unordered_map<StationId, StationState>
@@ -176,10 +179,7 @@ namespace overcooked {
     }
 
     // 从食材箱获取食材
-    ActionResult StationManager::SupplyIngredient(
-        StationId id,
-        ItemManager& itemManager,
-        ItemId& heldItem)
+    ActionResult StationManager::SupplyIngredient(StationId id,ItemManager& itemManager,ItemId& heldItem)
     {
         ActionResult result;
 
@@ -411,18 +411,44 @@ namespace overcooked {
             }
         }
 
-        // 所有检查通过后进行物品转移
+        // 将物品放入工位
         station->itemId = heldItem;
-
-        // 初始化工位加工状态
         station->elapsedTime = 0.0f;
         station->processState = StationProcessState::Idle;
 
-        // 玩家不再持有该物品
+        // 根据肉饼当前状态设置炉灶加工状态
+        if (station->kind == StationKind::kStove)
+        {
+            // 未加热的肉饼，从0秒开始加热
+            if (item->heatState == HeatState::Unheated)
+            {
+                station->processState =
+                    StationProcessState::Processing;
+            }
+
+            // 已煎熟的肉饼，从煎熟时间继续加热
+            else if (item->heatState == HeatState::Cooked)
+            {
+                station->elapsedTime = kCookTime;
+
+                station->processState =
+                    StationProcessState::Finished;
+            }
+
+            // 已烧焦的肉饼不再继续加热
+            else if (item->heatState == HeatState::Burnt)
+            {
+                station->elapsedTime = kBurnTime;
+
+                station->processState =
+                    StationProcessState::Burnt;
+            }
+        }
+
+        // 清空玩家手持物品
         heldItem = kNoItem;
 
         result.success = true;
-
         return result;
     }
 
@@ -573,6 +599,69 @@ namespace overcooked {
         return result;
     }
 
+    // 查询指定工位的加工进度
+    float StationManager::GetProgress(StationId id) const
+    {
+        const StationState* station = GetStation(id);
+
+        // 无效工位或空工位
+        if (station == nullptr || station->IsEmpty())
+        {
+            return 0.0f;
+        }
+
+        float progress = 0.0f;
+
+        // 切菜台进度
+        if (station->kind == StationKind::kCuttingBoard)
+        {
+            if (station->processState == StationProcessState::Processing)
+            {
+                progress = station->elapsedTime / kChopTime;
+            }
+            else if (station->processState == StationProcessState::Finished)
+            {
+                progress = 1.0f;
+            }
+        }
+
+        // 炉灶进度
+        else if (station->kind == StationKind::kStove)
+        {
+            // 煎熟前的加工进度
+            if (station->processState == StationProcessState::Processing)
+            {
+                progress = station->elapsedTime / kCookTime;
+            }
+
+            // 煎熟后的烧焦进度
+            else if (station->processState == StationProcessState::Finished)
+            {
+                progress = (station->elapsedTime - kCookTime) / (kBurnTime - kCookTime);
+            }
+
+            // 已经烧焦
+            else if (station->processState == StationProcessState::Burnt)
+            {
+                progress = 1.0f;
+            }
+        }
+
+        // 将进度限制在0~1之间
+        if (progress < 0.0f)
+        {
+            return 0.0f;
+        }
+
+        if (progress > 1.0f)
+        {
+            return 1.0f;
+        }
+
+        return progress;
+    }
+
+
     // 更新所有工位的加工状态
     void StationManager::Update(float deltaTime,ItemManager& itemManager)
     {
@@ -587,101 +676,143 @@ namespace overcooked {
         {
             StationState& station = entry.second;
 
-            // 本阶段只处理切菜台
-            if (station.kind != StationKind::kCuttingBoard)
+            // 空工位不需要更新
+            if (station.IsEmpty())
             {
                 continue;
             }
 
-            // 只更新正在加工的工位
-            if (station.processState != StationProcessState::Processing)
+            // 根据工位类型执行对应的加工逻辑
+            switch (station.kind)
             {
-                continue;
-            }
+                case StationKind::kCuttingBoard:
+                    UpdateCuttingBoard(station, deltaTime, itemManager);
+                    break;
 
-            // 检查工位上的物品是否有效
-            if (station.IsEmpty() || !itemManager.HasItem(station.itemId))
-            {
-                station.elapsedTime = 0.0f;
+                case StationKind::kStove:
+                    UpdateStove(station, deltaTime, itemManager);
+                    break;
 
-                station.processState = StationProcessState::Idle;
-
-                continue;
-            }
-
-            // 累加加工时间
-            station.elapsedTime += deltaTime;
-
-            // 尚未达到加工时间
-            if (station.elapsedTime < kChopTime)
-            {
-                continue;
-            }
-
-            // 达到加工时间，完成食材切配
-            ActionResult result =
-                itemManager.ChopIngredient(station.itemId);
-
-            if (result.success)
-            {
-                station.elapsedTime = kChopTime;
-
-                station.processState = StationProcessState::Finished;
-            }
-            else
-            {
-                // 加工失败，重置加工状态
-                station.elapsedTime = 0.0f;
-
-                station.processState = StationProcessState::Idle;
+                default:
+                    break;
             }
         }
     }
 
-    // 查询指定工位的加工进度
-    float StationManager::GetProgress(StationId id) const
+    // 更新切菜台加工状态
+    void StationManager::UpdateCuttingBoard(StationState& station,float deltaTime,ItemManager& itemManager)
     {
-        const StationState* station = GetStation(id);
-
-        // 无效工位或空工位
-        if (station == nullptr || station->IsEmpty())
+        // 只更新正在加工的切菜台
+        if (station.processState !=StationProcessState::Processing)
         {
-            return 0.0f;
+            return;
         }
 
-        // 本阶段只支持切菜台
-        if (station->kind != StationKind::kCuttingBoard)
+        // 检查食材是否存在
+        if (!itemManager.HasItem(station.itemId))
         {
-            return 0.0f;
+            station.elapsedTime = 0.0f;
+
+            station.processState = StationProcessState::Idle;
+
+            return;
         }
 
-        // 尚未开始加工
-        if (station->processState == StationProcessState::Idle)
+        // 累加加工时间
+        station.elapsedTime += deltaTime;
+
+        // 尚未达到加工时间
+        if (station.elapsedTime < kChopTime)
         {
-            return 0.0f;
+            return;
         }
 
-        // 已经加工完成
-        if (station->processState == StationProcessState::Finished)
+        // 完成食材切配
+        ActionResult result = itemManager.ChopIngredient(station.itemId);
+
+        if (result.success)
         {
-            return 1.0f;
+            station.elapsedTime = kChopTime;
+
+            station.processState = StationProcessState::Finished;
+        }
+        else
+        {
+            // 加工失败，重置加工状态
+            station.elapsedTime = 0.0f;
+
+            station.processState = StationProcessState::Idle;
+        }
+    }
+
+    // 更新炉灶加热状态
+    void StationManager::UpdateStove(StationState& station,float deltaTime,ItemManager& itemManager)
+    {
+        // 只有正在加热或已经煎熟的肉饼需要继续计时
+        if (station.processState !=
+            StationProcessState::Processing &&
+            station.processState !=
+            StationProcessState::Finished)
+        {
+            return;
         }
 
-        // 计算当前加工进度
-        float progress = station->elapsedTime / kChopTime;
+        // 获取炉灶上的食材
+        const ItemState* item = itemManager.GetItem(station.itemId);
 
-        // 将进度限制在0~1之间
-        if (progress < 0.0f)
+        // 检查食材是否存在
+        if (item == nullptr)
         {
-            return 0.0f;
+            station.elapsedTime = 0.0f;
+
+            station.processState = StationProcessState::Idle;
+
+            return;
         }
 
-        if (progress > 1.0f)
+        // 累加加热时间
+        station.elapsedTime += deltaTime;
+
+        // 第一阶段：将生肉饼煎熟
+        if (item->heatState == HeatState::Unheated && station.elapsedTime >= kCookTime)
         {
-            return 1.0f;
+            ActionResult result = itemManager.CookIngredient(station.itemId);
+
+            if (!result.success)
+            {
+                station.elapsedTime = 0.0f;
+
+                station.processState = StationProcessState::Idle;
+
+                return;
+            }
+
+            station.processState = StationProcessState::Finished;
         }
 
-        return progress;
+        // 重新获取肉饼状态
+        item = itemManager.GetItem(station.itemId);
+
+        // 第二阶段：将过度加热的肉饼烧焦
+        if (item != nullptr &&
+            item->heatState == HeatState::Cooked &&
+            station.elapsedTime >= kBurnTime)
+        {
+            ActionResult result = itemManager.BurnIngredient(station.itemId);
+
+            if (!result.success)
+            {
+                station.elapsedTime = kCookTime;
+
+                station.processState = StationProcessState::Finished;
+
+                return;
+            }
+
+            station.elapsedTime = kBurnTime;
+
+            station.processState = StationProcessState::Burnt;
+        }
     }
 
 } // namespace overcooked

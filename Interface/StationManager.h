@@ -74,8 +74,16 @@ private:
     // 获取可修改的工位状态，仅供内部使用
     StationState* GetMutableStation(StationId id);
 
-    // 切菜所需时间，单位为秒
+    // 食材加工时间常量，单位为秒
     static const float kChopTime;
+    static const float kCookTime;
+    static const float kBurnTime;
+
+    // 更新切菜台加工状态
+    void UpdateCuttingBoard(StationState& station,float deltaTime,ItemManager& itemManager);
+
+    // 更新炉灶加工状态
+    void UpdateStove(StationState& station,float deltaTime,ItemManager& itemManager);
 };
 
 } // namespace overcooked
