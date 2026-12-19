@@ -1,0 +1,59 @@
+/**
+ * 文件名称：StationManager.h
+ * 文件功能：声明工位管理类及相关操作接口。
+ * 负责工位初始化、状态查询、物品存放、
+ * 食材供应及加工进度管理，
+ * 为玩家交互和游戏对局提供工位操作支持。
+ */
+
+#pragma once
+
+#include "Station.h"
+#include "MapDefinition.h"
+#include "ItemManager.h"
+#include <unordered_map>
+
+namespace overcooked {
+
+class StationManager {
+public:
+
+    // 根据地图初始化所有工位
+    bool Initialize(const MapDefinition& map);
+
+    // 判断指定工位是否存在
+    bool HasStation(StationId id) const;
+
+    // 查询指定工位的状态
+    const StationState* GetStation(StationId id) const;
+
+    // 获取所有工位的状态
+    const std::unordered_map<StationId, StationState>&GetAllStations() const;
+
+    // 获取工位数量
+    int GetStationCount() const;
+
+    // 设置食材箱供应的食材种类
+    ActionResult SetCrateIngredient(StationId id,IngredientKind ingredient);
+
+    // 重置工位运行状态，保留工位配置
+    void Reset();
+
+    // ===== 物品供应功能 =====
+
+    // 从食材箱获取食材
+    ActionResult SupplyIngredient(StationId id,ItemManager& itemManager,ItemId& heldItem);
+
+    // 从装盘台获取空餐盘
+    ActionResult SupplyPlate(StationId id,ItemManager& itemManager,ItemId& heldItem);
+
+private:
+
+    // 保存所有工位及其运行状态
+    std::unordered_map<StationId, StationState> stations;
+
+    // 获取可修改的工位状态，仅供内部使用
+    StationState* GetMutableStation(StationId id);
+};
+
+} // namespace overcooked

@@ -21,6 +21,8 @@
 // =============================================================================
 
 #include <cstdint>
+#include "Ids.h"
+#include "ItemTypes.h"
 
 namespace overcooked {
 
@@ -33,10 +35,11 @@ enum class StationKind : std::int32_t {
     kPlateStation,   // 装盘台：把食材放到盘子上
     kServingBin,     // 出餐口：把做好的盘子交出去
     kTrash,          // 垃圾桶：清理/丢弃烧焦的成品
+    kCounter         // 普通台面
 };
 
 // 工位类型有几种。B 增删枚举时记得同步改这个数。
-constexpr int kStationKindCount = 7;
+constexpr int kStationKindCount = 8;
 
 // 工位类型 -> 给人看的名字
 // 说明：这里暂时用英文，是为了避免不同电脑的源文件编码不一致导致文字乱码。
@@ -50,8 +53,49 @@ inline const char* StationKindName(StationKind kind) {
         case StationKind::kPlateStation: return "PlateStation";
         case StationKind::kServingBin:   return "ServingBin";
         case StationKind::kTrash:        return "Trash";
+        case StationKind::kCounter:      return "Counter";
     }
     return "Unknown";
 }
+
+// 工位加工阶段
+enum class StationProcessState {
+    Idle,        // 未进行加工
+    Processing,  // 正在加工
+    Finished,    // 加工完成
+    Burnt        // 已经烧焦
+};
+
+// 食材加工时间，单位为秒
+constexpr float kChopDuration = 3.0f;
+constexpr float kCookDuration = 5.0f;
+constexpr float kBurnDuration = 10.0f;//从开始加热到烧焦的总时间
+
+// 工位运行状态
+struct StationState {
+    // 工位编号
+    StationId id = kNoStation;
+
+    // 工位类型
+    StationKind kind = StationKind::kNone;
+
+    // 食材箱供应的食材种类
+    IngredientKind supplyIngredient = IngredientKind::None;
+
+    // 工位上当前存放的物品
+    ItemId itemId = kNoItem;
+
+    // 当前加工阶段
+    StationProcessState processState = StationProcessState::Idle;
+
+    // 已累计的加工时间
+    float elapsedTime = 0.0f;
+
+    // 判断工位是否存放物品
+    bool IsEmpty() const
+    {
+        return itemId == kNoItem;
+    }
+};
 
 }  // namespace overcooked
