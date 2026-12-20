@@ -1,14 +1,21 @@
 /**
- * 文件名称：ItemManagerTest.cpp
- * 文件功能：对物品管理模块进行独立功能测试。
- * 包含物品基础管理、食材状态转换和餐盘管理测试，
- * 验证正常操作、非法操作及关联数据的一致性，
- * 并自动统计各项测试的通过与失败情况。
+ * 文件名称：ItemManager.cpp
+ * 文件功能：实现物品管理模块的具体功能。
+ * 包括物品编号分配、物品创建与删除、
+ * 食材加工状态转换、食材装盘及餐盘清理，
+ * 负责维护物品状态和餐盘内容的一致性。
  */
+
 #include "ItemManager.h"
 #include <algorithm>
+#include <cstddef>
 
-namespace overcooked {
+
+namespace overcooked
+{
+    // 餐盘最大食材数量
+    const int ItemManager::kMaxPlateIngredients = 4;
+
 
     // 分配物品编号
     ItemId ItemManager::AllocateItemId()
@@ -21,11 +28,16 @@ namespace overcooked {
         return nextItemId++;
     }
 
+ 
     // 创建食材
     ItemId ItemManager::CreateIngredient(
         IngredientKind ingredient)
     {
-        if (ingredient == IngredientKind::None)
+        // 检查食材类型是否合法
+        if (ingredient != IngredientKind::Bun &&
+            ingredient != IngredientKind::Lettuce &&
+            ingredient != IngredientKind::Tomato &&
+            ingredient != IngredientKind::Patty)
         {
             return kNoItem;
         }
@@ -462,10 +474,12 @@ namespace overcooked {
         PlateContents& contents = it->second;
 
         // 一个餐盘最多容纳四种食材
-        if (contents.ingredients.size() >= 4)
+        // 判断餐盘是否已满
+        if (contents.ingredients.size() >= kMaxPlateIngredients)
         {
             result.actionReason =
                 ActionDenialReason::kPlateFull;
+
             return result;
         }
 

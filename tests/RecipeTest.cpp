@@ -1,12 +1,13 @@
-/**
- * ÎÄ¼şÃû³Æ£ºRecipeTest.cpp
- * ÎÄ¼ş¹¦ÄÜ£º¶Ô²ËÆ×¹ÜÀíÄ£¿é½øĞĞ¶ÀÁ¢¹¦ÄÜ²âÊÔ£¬
- * ÑéÖ¤²ËÆ×³õÊ¼»¯¡¢±àºÅ²éÑ¯¡¢Ê³²Ä¼Ó¹¤ÒªÇó¡¢
- * ²ËÆ×Æ¥Åä¼°³É²ËÅĞ¶¨µÈ¹¦ÄÜµÄÕıÈ·ĞÔ¡£
+ï»¿/**
+ * æ–‡ä»¶åç§°ï¼šRecipeTest.cpp
+ * æ–‡ä»¶åŠŸèƒ½ï¼šå¯¹èœè°±ç®¡ç†æ¨¡å—è¿›è¡Œç‹¬ç«‹åŠŸèƒ½æµ‹è¯•ï¼Œ
+ * éªŒè¯èœè°±åˆå§‹åŒ–ã€ç¼–å·æŸ¥è¯¢ã€é£ŸæåŠ å·¥è¦æ±‚ã€
+ * èœè°±åŒ¹é…åŠæˆèœåˆ¤å®šç­‰åŠŸèƒ½çš„æ­£ç¡®æ€§ã€‚
  */
 
 #include "Recipe.h"
 #include "ItemManager.h"
+#include <cstddef>
 #include <iostream>
 
 using namespace std;
@@ -15,7 +16,7 @@ using namespace overcooked;
 int passed = 0;
 int failed = 0;
 
-// ¼ì²é²âÊÔ½á¹û
+// æ£€æŸ¥æµ‹è¯•ç»“æœ
 void Check(bool condition, const char* name)
 {
     if (condition)
@@ -30,7 +31,7 @@ void Check(bool condition, const char* name)
     }
 }
 
-// ´´½¨ÒÑ¾­¼Ó¹¤Íê³ÉµÄÊ³²Ä
+// åˆ›å»ºå·²ç»åŠ å·¥å®Œæˆçš„é£Ÿæ
 ItemId CreateReadyIngredient(
     ItemManager& manager,
     IngredientKind kind)
@@ -42,7 +43,7 @@ ItemId CreateReadyIngredient(
         return kNoItem;
     }
 
-    // Éú²ËºÍ·¬ÇÑĞèÒªÇĞÅä
+    // ç”Ÿèœå’Œç•ªèŒ„éœ€è¦åˆ‡é…
     if (kind == IngredientKind::Lettuce ||
         kind == IngredientKind::Tomato)
     {
@@ -52,7 +53,7 @@ ItemId CreateReadyIngredient(
         }
     }
 
-    // Èâ±ıĞèÒª¼åÊì
+    // è‚‰é¥¼éœ€è¦ç…ç†Ÿ
     if (kind == IngredientKind::Patty)
     {
         if (!manager.CookIngredient(id).success)
@@ -64,7 +65,7 @@ ItemId CreateReadyIngredient(
     return id;
 }
 
-// ¸ù¾İÖ¸¶¨Ê³²Ä¼¯ºÏ´´½¨²ÍÅÌ
+// æ ¹æ®æŒ‡å®šé£Ÿæé›†åˆåˆ›å»ºé¤ç›˜
 ItemId CreateDish(
     ItemManager& manager,
     const vector<IngredientKind>& ingredients)
@@ -76,7 +77,7 @@ ItemId CreateDish(
         return kNoItem;
     }
 
-    for (size_t i = 0; i < ingredients.size(); i++)
+    for (std::size_t i = 0; i < ingredients.size(); i++)
     {
         ItemId id = CreateReadyIngredient(
             manager, ingredients[i]);
@@ -92,7 +93,7 @@ ItemId CreateDish(
     return plateId;
 }
 
-// ¼ì²é³É²ËÅĞ¶¨½á¹ûÊÇ·ñ·ûºÏÔ¤ÆÚ
+// æ£€æŸ¥æˆèœåˆ¤å®šç»“æœæ˜¯å¦ç¬¦åˆé¢„æœŸ
 bool CheckDish(
     const ItemManager& manager,
     ItemId plateId,
@@ -109,13 +110,13 @@ bool CheckDish(
 
 int main()
 {
-    // T01 ¼ì²é²ËÆ××ÜÊı
+    // T01 æ£€æŸ¥èœè°±æ€»æ•°
     const vector<RecipeDef>& recipes = GetAllRecipes();
 
     Check(recipes.size() == 4,
         "T01 Recipe count");
 
-    // T02 ²éÑ¯»ù´¡ºº±¤
+    // T02 æŸ¥è¯¢åŸºç¡€æ±‰å ¡
     const RecipeDef* basic = GetRecipe(kBasicBurger);
 
     Check(basic != nullptr &&
@@ -123,7 +124,7 @@ int main()
         basic->ingredients.size() == 2,
         "T02 Basic burger");
 
-    // T03 ²éÑ¯Éú²Ëºº±¤
+    // T03 æŸ¥è¯¢ç”Ÿèœæ±‰å ¡
     const RecipeDef* lettuce = GetRecipe(kLettuceBurger);
 
     Check(lettuce != nullptr &&
@@ -131,7 +132,7 @@ int main()
         lettuce->ingredients.size() == 3,
         "T03 Lettuce burger");
 
-    // T04 ²éÑ¯·¬ÇÑºº±¤
+    // T04 æŸ¥è¯¢ç•ªèŒ„æ±‰å ¡
     const RecipeDef* tomato = GetRecipe(kTomatoBurger);
 
     Check(tomato != nullptr &&
@@ -139,7 +140,7 @@ int main()
         tomato->ingredients.size() == 3,
         "T04 Tomato burger");
 
-    // T05 ²éÑ¯ºÀ»ªºº±¤
+    // T05 æŸ¥è¯¢è±ªåæ±‰å ¡
     const RecipeDef* deluxe = GetRecipe(kDeluxeBurger);
 
     Check(deluxe != nullptr &&
@@ -147,15 +148,15 @@ int main()
         deluxe->ingredients.size() == 4,
         "T05 Deluxe burger");
 
-    // T06 ²éÑ¯ÎŞĞ§±àºÅ
+    // T06 æŸ¥è¯¢æ— æ•ˆç¼–å·
     Check(GetRecipe(kNoRecipe) == nullptr,
         "T06 Invalid recipe ID");
 
-    // T07 ²éÑ¯²»´æÔÚµÄ²ËÆ×
+    // T07 æŸ¥è¯¢ä¸å­˜åœ¨çš„èœè°±
     Check(GetRecipe(9999) == nullptr,
         "T07 Unknown recipe ID");
 
-    // T08 ¼ì²éÈâ±ı¼Ó¹¤ÒªÇó
+    // T08 æ£€æŸ¥è‚‰é¥¼åŠ å·¥è¦æ±‚
     Check(basic != nullptr &&
         basic->ingredients.size() == 2 &&
         basic->ingredients[1].ingredient ==
@@ -167,7 +168,7 @@ int main()
         HeatState::Cooked,
         "T08 Patty requirements");
 
-    // T09 ¼ì²éÉú²Ë¼Ó¹¤ÒªÇó
+    // T09 æ£€æŸ¥ç”ŸèœåŠ å·¥è¦æ±‚
     Check(lettuce != nullptr &&
         lettuce->ingredients.size() == 3 &&
         lettuce->ingredients[2].ingredient ==
@@ -176,7 +177,7 @@ int main()
         CutState::Chopped,
         "T09 Lettuce requirements");
 
-    // T10 ¼ì²é·¬ÇÑ¼Ó¹¤ÒªÇó
+    // T10 æ£€æŸ¥ç•ªèŒ„åŠ å·¥è¦æ±‚
     Check(tomato != nullptr &&
         tomato->ingredients.size() == 3 &&
         tomato->ingredients[2].ingredient ==
@@ -185,10 +186,10 @@ int main()
         CutState::Chopped,
         "T10 Tomato requirements");
 
-    // T11 ¼ì²éËùÓĞ²ËÆ×¾ùÒªÇó²ÍÅÌ
+    // T11 æ£€æŸ¥æ‰€æœ‰èœè°±å‡è¦æ±‚é¤ç›˜
     bool requiresPlate = true;
 
-    for (size_t i = 0; i < recipes.size(); i++)
+    for (std::size_t i = 0; i < recipes.size(); i++)
     {
         if (!recipes[i].requiresPlate)
         {
@@ -199,15 +200,15 @@ int main()
     Check(requiresPlate,
         "T11 Plate requirements");
 
-    // T12 ¼ì²éÊÇ·ñÖØ¸´Ê¹ÓÃÍ¬Ò»¸ö²ËÆ×¼¯ºÏ
+    // T12 æ£€æŸ¥æ˜¯å¦é‡å¤ä½¿ç”¨åŒä¸€ä¸ªèœè°±é›†åˆ
     Check(&GetAllRecipes() == &recipes,
         "T12 Static recipe storage");
 
-    // ===== ²ËÆ×Æ¥ÅäÓë³É²ËÅĞ¶¨²âÊÔ =====
+    // ===== èœè°±åŒ¹é…ä¸æˆèœåˆ¤å®šæµ‹è¯• =====
 
     ItemManager manager;
 
-    // T13 »ù´¡ºº±¤
+    // T13 åŸºç¡€æ±‰å ¡
     manager.Reset();
 
     ItemId basicPlate = CreateDish(manager, {
@@ -221,7 +222,7 @@ int main()
         "T13 Basic burger matching");
 
 
-    // T14 Éú²Ëºº±¤
+    // T14 ç”Ÿèœæ±‰å ¡
     manager.Reset();
 
     ItemId lettucePlate = CreateDish(manager, {
@@ -236,7 +237,7 @@ int main()
         "T14 Lettuce burger matching");
 
 
-    // T15 ·¬ÇÑºº±¤
+    // T15 ç•ªèŒ„æ±‰å ¡
     manager.Reset();
 
     ItemId tomatoPlate = CreateDish(manager, {
@@ -251,7 +252,7 @@ int main()
         "T15 Tomato burger matching");
 
 
-    // T16 ºÀ»ªºº±¤
+    // T16 è±ªåæ±‰å ¡
     manager.Reset();
 
     ItemId deluxePlate = CreateDish(manager, {
@@ -267,7 +268,7 @@ int main()
         "T16 Deluxe burger matching");
 
 
-    // T17 ²»Í¬×°ÅÌË³Ğò
+    // T17 ä¸åŒè£…ç›˜é¡ºåº
     manager.Reset();
 
     ItemId unorderedPlate = CreateDish(manager, {
@@ -283,7 +284,7 @@ int main()
         "T17 Different ingredient order");
 
 
-    // T18 È±ÉÙÃæ°üÅß
+    // T18 ç¼ºå°‘é¢åŒ…èƒš
     manager.Reset();
 
     ItemId noBunPlate = CreateDish(manager, {
@@ -297,7 +298,7 @@ int main()
         "T18 Missing bun");
 
 
-    // T19 È±ÉÙÈâ±ı
+    // T19 ç¼ºå°‘è‚‰é¥¼
     manager.Reset();
 
     ItemId noPattyPlate = CreateDish(manager, {
@@ -311,7 +312,7 @@ int main()
         "T19 Missing patty");
 
 
-    // T20 ´æÔÚ¶àÓàÊ³²Ä
+    // T20 å­˜åœ¨å¤šä½™é£Ÿæ
     manager.Reset();
 
     ItemId extraPlate = CreateDish(manager, {
@@ -332,7 +333,7 @@ int main()
         "T20 Extra ingredient");
 
 
-    // T21 Ê³²ÄÊıÁ¿ÏàÍ¬µ«ÖÖÀà²»Í¬
+    // T21 é£Ÿææ•°é‡ç›¸åŒä½†ç§ç±»ä¸åŒ
     manager.Reset();
 
     ItemId wrongPlate = CreateDish(manager, {
@@ -349,7 +350,7 @@ int main()
         "T21 Wrong ingredient type");
 
 
-    // T22 ¿Õ²ÍÅÌ
+    // T22 ç©ºé¤ç›˜
     manager.Reset();
 
     ItemId emptyPlate = manager.CreatePlate();
@@ -360,7 +361,7 @@ int main()
         "T22 Empty plate");
 
 
-    // T23 ÎŞĞ§²ÍÅÌ±àºÅ
+    // T23 æ— æ•ˆé¤ç›˜ç¼–å·
     manager.Reset();
 
     Check(CheckDish(manager, kNoItem,
@@ -368,7 +369,7 @@ int main()
         "T23 Invalid plate ID");
 
 
-    // T24 ½«ÆÕÍ¨Ê³²Ä×÷Îª²ÍÅÌ´«Èë
+    // T24 å°†æ™®é€šé£Ÿæä½œä¸ºé¤ç›˜ä¼ å…¥
     manager.Reset();
 
     ItemId normalItem =
@@ -380,7 +381,7 @@ int main()
         "T24 Ingredient instead of plate");
 
 
-    // T25 Ê³²Ä¼Ó¹¤×´Ì¬²»·ûºÏ²ËÆ×ÒªÇó
+    // T25 é£ŸæåŠ å·¥çŠ¶æ€ä¸ç¬¦åˆèœè°±è¦æ±‚
     manager.Reset();
 
     ItemId statePlate = CreateDish(manager, {
@@ -393,14 +394,14 @@ int main()
     if (statePlate != kNoItem &&
         basicRecipe != nullptr)
     {
-        // ¸´ÖÆ»ù´¡ºº±¤²ËÆ×
+        // å¤åˆ¶åŸºç¡€æ±‰å ¡èœè°±
         RecipeDef wrongStateRecipe = *basicRecipe;
 
-        // ĞŞ¸Ä²ËÆ×£¬ÒªÇóÈâ±ı´¦ÓÚÎ´¼ÓÈÈ×´Ì¬
+        // ä¿®æ”¹èœè°±ï¼Œè¦æ±‚è‚‰é¥¼å¤„äºæœªåŠ çƒ­çŠ¶æ€
         wrongStateRecipe.ingredients[1].heatState =
             HeatState::Unheated;
 
-        // Êµ¼Ê²ÍÅÌÖĞµÄÈâ±ıÒÑ¾­¼åÊì
+        // å®é™…é¤ç›˜ä¸­çš„è‚‰é¥¼å·²ç»ç…ç†Ÿ
         wrongStateRejected =
             MatchesRecipe(manager, statePlate,
                 *basicRecipe) &&
@@ -412,7 +413,7 @@ int main()
         "T25 Wrong processing state");
 
 
-    // T26 ×Ô¶¨Òå²ËÆ×µÄÊ³²ÄÊıÁ¿ÒªÇó
+    // T26 è‡ªå®šä¹‰èœè°±çš„é£Ÿææ•°é‡è¦æ±‚
     manager.Reset();
 
     ItemId quantityPlate = CreateDish(manager, {
@@ -427,14 +428,14 @@ int main()
     {
         RecipeDef quantityRecipe = *basicRecipe;
 
-        // ÒªÇóÁ½¸öÃæ°üÅß
+        // è¦æ±‚ä¸¤ä¸ªé¢åŒ…èƒš
         quantityRecipe.ingredients[0].quantity = 2;
 
         bool extraRequired =
             !MatchesRecipe(manager, quantityPlate,
                 quantityRecipe);
 
-        // ·Ç·¨ÊıÁ¿ÒªÇó
+        // éæ³•æ•°é‡è¦æ±‚
         quantityRecipe.ingredients[0].quantity = 0;
 
         bool invalidQuantity =
@@ -449,7 +450,7 @@ int main()
         "T26 Ingredient quantity requirements");
 
 
-    // T27 É¾³ıÊ³²ÄºóÖØĞÂÅĞ¶¨
+    // T27 åˆ é™¤é£Ÿæåé‡æ–°åˆ¤å®š
     manager.Reset();
 
     ItemId removePlate = manager.CreatePlate();
@@ -484,7 +485,7 @@ int main()
         "T27 Evaluate after removing ingredient");
 
 
-    // T28 Çå¿Õ²ÍÅÌºóÖØĞÂÅĞ¶¨
+    // T28 æ¸…ç©ºé¤ç›˜åé‡æ–°åˆ¤å®š
     manager.Reset();
 
     ItemId clearPlate = CreateDish(manager, {
@@ -506,7 +507,37 @@ int main()
             kNoRecipe, false),
         "T28 Evaluate after clearing plate");
 
-    // Êä³ö²âÊÔ½á¹û
+    // T29 æ‹’ç»ç©ºèœè°±
+    manager.Reset();
+    ItemId testPlate = CreateDish(manager, {
+        IngredientKind::Bun, IngredientKind::Patty
+    });
+    RecipeDef emptyRecipe;
+    Check(testPlate != kNoItem &&
+        !MatchesRecipe(manager, testPlate, emptyRecipe),
+        "T29 Reject empty recipe");
+
+    // T30 æ‹’ç»è´Ÿæ•°é£Ÿææ•°é‡
+    bool negativeRejected = false;
+    if (basicRecipe != nullptr && testPlate != kNoItem)
+    {
+        RecipeDef negativeRecipe = *basicRecipe;
+        negativeRecipe.ingredients[0].quantity = -1;
+        negativeRejected = !MatchesRecipe(manager, testPlate, negativeRecipe);
+    }
+    Check(negativeRejected, "T30 Reject negative quantity");
+
+    // T31 æ‹’ç»é‡å¤åŒ¹é…åŒä¸€ä»½é£Ÿæ
+    bool repeatedRejected = false;
+    if (basicRecipe != nullptr && testPlate != kNoItem)
+    {
+        RecipeDef repeatedRecipe = *basicRecipe;
+        repeatedRecipe.ingredients[1] = repeatedRecipe.ingredients[0];
+        repeatedRejected = !MatchesRecipe(manager, testPlate, repeatedRecipe);
+    }
+    Check(repeatedRejected, "T31 Reject repeated ingredient matching");
+
+    // è¾“å‡ºæµ‹è¯•ç»“æœ
     cout << endl;
     cout << "===== Test Summary =====" << endl;
     cout << "Passed: " << passed << endl;

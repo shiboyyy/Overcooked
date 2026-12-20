@@ -1,9 +1,9 @@
-/**
- * ÎÄ¼şÃû³Æ£ºRecipe.h
- * ÎÄ¼ş¹¦ÄÜ£º¶¨ÒåÓÎÏ·ÖĞµÄ²ËÆ×Êı¾İ½á¹¹¼°Ïà¹Ø¹¦ÄÜ½Ó¿Ú¡£
- * ¼ÇÂ¼²ËÆ·±àºÅ¡¢Ãû³Æ¡¢ËùĞèÊ³²Ä¼°¼Ó¹¤ÒªÇó£¬
- * Ìá¹©²ËÆ×²éÑ¯¡¢²ËÆ×Æ¥ÅäºÍ³É²ËÅĞ¶¨¹¦ÄÜ£¬
- * ÎªÅëâ¿ÏµÍ³Óë¶©µ¥ÏµÍ³Ö®¼äµÄĞÅÏ¢½»»¥Ìá¹©Ö§³Ö¡£
+ï»¿/**
+ * æ–‡ä»¶åç§°ï¼šRecipe.h
+ * æ–‡ä»¶åŠŸèƒ½ï¼šå®šä¹‰æ¸¸æˆä¸­çš„èœè°±æ•°æ®ç»“æ„åŠç›¸å…³åŠŸèƒ½æ¥å£ã€‚
+ * è®°å½•èœå“ç¼–å·ã€åç§°ã€æ‰€éœ€é£ŸæåŠåŠ å·¥è¦æ±‚ï¼Œ
+ * æä¾›èœè°±æŸ¥è¯¢ã€èœè°±åŒ¹é…å’Œæˆèœåˆ¤å®šåŠŸèƒ½ï¼Œ
+ * ä¸ºçƒ¹é¥ªç³»ç»Ÿä¸è®¢å•ç³»ç»Ÿä¹‹é—´çš„ä¿¡æ¯äº¤äº’æä¾›æ”¯æŒã€‚
  */
 
 #pragma once
@@ -14,13 +14,14 @@
 
 namespace overcooked {
 
-    // ÌáÇ°ÉùÃ÷ÎïÆ·¹ÜÀíÀà
+    // æå‰å£°æ˜ç‰©å“ç®¡ç†ç±»
     class ItemManager;
 
-    // µ¥ÖÖÊ³²ÄµÄ¼Ó¹¤ÒªÇó
+    // å•ç§é£Ÿæçš„åŠ å·¥è¦æ±‚
     struct IngredientRequirement {
         IngredientKind ingredient = IngredientKind::None;
 
+        // å½“å‰è£…ç›˜è§„åˆ™ä»…å…è®¸æ¯ç§é£Ÿæä¸€ä»½
         int quantity = 1;
 
         CutState cutState = CutState::Raw;
@@ -28,7 +29,7 @@ namespace overcooked {
         HeatState heatState = HeatState::Unheated;
     };
 
-    // ²ËÆ×¶¨Òå
+    // èœè°±å®šä¹‰
     struct RecipeDef {
         RecipeId recipeId = kNoRecipe;
 
@@ -36,25 +37,26 @@ namespace overcooked {
 
         std::vector<IngredientRequirement> ingredients;
 
+        // å½“å‰åŒ¹é…æ¥å£ä»…æ”¯æŒé¤ç›˜èœå“
         bool requiresPlate = true;
     };
 
-    // ²ËÆ×±àºÅ£¨Ôİ¶¨£©
+    // èœè°±ç¼–å·ï¼ˆæš‚å®šï¼‰
     constexpr RecipeId kBasicBurger = 1;
     constexpr RecipeId kLettuceBurger = 2;
     constexpr RecipeId kTomatoBurger = 3;
     constexpr RecipeId kDeluxeBurger = 4;
 
-    // »ñÈ¡È«²¿²ËÆ×
+    // è·å–å…¨éƒ¨èœè°±
     const std::vector<RecipeDef>& GetAllRecipes();
 
-    // ¸ù¾İ±àºÅ²éÑ¯²ËÆ×
+    // æ ¹æ®ç¼–å·æŸ¥è¯¢èœè°±
     const RecipeDef* GetRecipe(RecipeId recipeId);
 
-    // ÅĞ¶Ï²ÍÅÌÊÇ·ñ·ûºÏÖ¸¶¨²ËÆ×
-    bool MatchesRecipe(const ItemManager& manager,ItemId plateId,const RecipeDef& recipe);
+    // åˆ¤æ–­é¤ç›˜æ˜¯å¦ç¬¦åˆæŒ‡å®šèœè°±
+    bool MatchesRecipe(const ItemManager& manager, ItemId plateId, const RecipeDef& recipe);
 
-    // ¸ù¾İ²ÍÅÌÄÚÈİ½øĞĞ³É²ËÅĞ¶¨
-    DishInfo EvaluateDish(const ItemManager& manager,ItemId plateId);
+    // æ ¹æ®é¤ç›˜å†…å®¹è¿›è¡Œæˆèœåˆ¤å®š
+    DishInfo EvaluateDish(const ItemManager& manager, ItemId plateId);
 
 } // namespace overcooked

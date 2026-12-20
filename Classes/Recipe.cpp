@@ -1,20 +1,21 @@
-/**
- * ÎÄ¼şÃû³Æ£ºRecipe.cpp
- * ÎÄ¼ş¹¦ÄÜ£ºÊµÏÖÓÎÏ·ÖĞµÄ²ËÆ×¹ÜÀíÓë³É²ËÅĞ¶¨¹¦ÄÜ¡£
- * ¶¨Òå¸÷Ààºº±¤ËùĞèµÄÊ³²Ä¼°¼Ó¹¤ÒªÇó£¬
- * Ìá¹©²ËÆ×³õÊ¼»¯¡¢²ËÆ×²éÑ¯¡¢²ËÆ×Æ¥ÅäºÍ³É²ËÅĞ¶¨¹¦ÄÜ£¬
- * Îª¶©µ¥ÏµÍ³ÅĞ¶ÏÍæ¼ÒÖÆ×÷µÄ²ËÆ·Ìá¹©ÒÀ¾İ¡£
+ï»¿/**
+ * æ–‡ä»¶åç§°ï¼šRecipe.cpp
+ * æ–‡ä»¶åŠŸèƒ½ï¼šå®ç°æ¸¸æˆä¸­çš„èœè°±ç®¡ç†ä¸æˆèœåˆ¤å®šåŠŸèƒ½ã€‚
+ * å®šä¹‰å„ç±»æ±‰å ¡æ‰€éœ€çš„é£ŸæåŠåŠ å·¥è¦æ±‚ï¼Œ
+ * æä¾›èœè°±åˆå§‹åŒ–ã€èœè°±æŸ¥è¯¢ã€èœè°±åŒ¹é…å’Œæˆèœåˆ¤å®šåŠŸèƒ½ï¼Œ
+ * ä¸ºè®¢å•ç³»ç»Ÿåˆ¤æ–­ç©å®¶åˆ¶ä½œçš„èœå“æä¾›ä¾æ®ã€‚
  */
 
 #include "Recipe.h"
 #include "ItemManager.h"
+#include <cstddef>
 
 namespace overcooked {
 
-    // »ñÈ¡È«²¿²ËÆ×
+    // è·å–å…¨éƒ¨èœè°±
     const std::vector<RecipeDef>& GetAllRecipes()
     {
-        // ¶¨ÒåËÄÖÖÊ³²ÄµÄ¼Ó¹¤ÒªÇó
+        // å®šä¹‰å››ç§é£Ÿæçš„åŠ å·¥è¦æ±‚
         static const IngredientRequirement bun = {
             IngredientKind::Bun,
             1,
@@ -43,37 +44,37 @@ namespace overcooked {
             HeatState::Unheated
         };
 
-        // ³õÊ¼»¯È«²¿²ËÆ×
+        // åˆå§‹åŒ–å…¨éƒ¨èœè°±
         static const std::vector<RecipeDef> recipes = {
 
-            // »ù´¡ºº±¤
+            // åŸºç¡€æ±‰å ¡
             {
                 kBasicBurger,
-                "»ù´¡ºº±¤",
+                "åŸºç¡€æ±‰å ¡",
                 {bun, patty},
                 true
             },
 
-            // Éú²Ëºº±¤
+            // ç”Ÿèœæ±‰å ¡
             {
                 kLettuceBurger,
-                "Éú²Ëºº±¤",
+                "ç”Ÿèœæ±‰å ¡",
                 {bun, patty, lettuce},
                 true
             },
 
-            // ·¬ÇÑºº±¤
+            // ç•ªèŒ„æ±‰å ¡
             {
                 kTomatoBurger,
-                "·¬ÇÑºº±¤",
+                "ç•ªèŒ„æ±‰å ¡",
                 {bun, patty, tomato},
                 true
             },
 
-            // ºÀ»ªºº±¤
+            // è±ªåæ±‰å ¡
             {
                 kDeluxeBurger,
-                "ºÀ»ªºº±¤",
+                "è±ªåæ±‰å ¡",
                 {bun, patty, lettuce, tomato},
                 true
             }
@@ -82,14 +83,14 @@ namespace overcooked {
         return recipes;
     }
 
-    // ¸ù¾İ±àºÅ²éÑ¯Ö¸¶¨²ËÆ×
+    // æ ¹æ®ç¼–å·æŸ¥è¯¢æŒ‡å®šèœè°±
     const RecipeDef* GetRecipe(RecipeId recipeId)
     {
         const std::vector<RecipeDef>& recipes =
             GetAllRecipes();
 
-        // ±éÀúÈ«²¿²ËÆ×
-        for (size_t i = 0; i < recipes.size(); i++)
+        // éå†å…¨éƒ¨èœè°±
+        for (std::size_t i = 0; i < recipes.size(); i++)
         {
             if (recipes[i].recipeId == recipeId)
             {
@@ -97,27 +98,26 @@ namespace overcooked {
             }
         }
 
-        // Î´ÕÒµ½¶ÔÓ¦²ËÆ×
+        // æœªæ‰¾åˆ°å¯¹åº”èœè°±
         return nullptr;
     }
 
-    // 3. ÅĞ¶ÏÊÇ·ñ·ûºÏÖ¸¶¨²ËÆ×
-   // ÅĞ¶Ï²ÍÅÌÖĞµÄÊ³²ÄÊÇ·ñ·ûºÏÖ¸¶¨²ËÆ×
+    // åˆ¤æ–­é¤ç›˜ä¸­çš„é£Ÿææ˜¯å¦ç¬¦åˆæŒ‡å®šèœè°±
     bool MatchesRecipe(
         const ItemManager& manager,
         ItemId plateId,
         const RecipeDef& recipe)
     {
-        // 1. ²éÑ¯²ÍÅÌÎïÆ·×´Ì¬
+        // 1. æŸ¥è¯¢é¤ç›˜ç‰©å“çŠ¶æ€
         const ItemState* plate = manager.GetItem(plateId);
 
-        //¼ì²éÊ³²Ä×ÜÊı
+        // æ£€æŸ¥ç‰©å“æ˜¯å¦ä¸ºæœ‰æ•ˆé¤ç›˜
         if (plate == nullptr || plate->kind != ItemKind::Plate)
         {
             return false;
         }
 
-        // 2. »ñÈ¡²ÍÅÌÖĞµÄÊ³²Ä±àºÅ
+        // 2. è·å–é¤ç›˜ä¸­çš„é£Ÿæç¼–å·
         const PlateContents* contents =
             manager.GetPlateContents(plateId);
 
@@ -126,10 +126,10 @@ namespace overcooked {
             return false;
         }
 
-        // 3. ¼ÆËã²ËÆ×ÒªÇóµÄÊ³²Ä×ÜÊıÁ¿
-        size_t requiredCount = 0;
+        // 3. è®¡ç®—èœè°±è¦æ±‚çš„é£Ÿææ€»æ•°é‡
+        std::size_t requiredCount = 0;
 
-        for (size_t i = 0;
+        for (std::size_t i = 0;
             i < recipe.ingredients.size(); i++)
         {
             if (recipe.ingredients[i].quantity <= 0)
@@ -140,19 +140,19 @@ namespace overcooked {
             requiredCount += recipe.ingredients[i].quantity;
         }
 
-        // Ê³²ÄÊıÁ¿±ØĞëÍêÈ«Ò»ÖÂ
+        // é£Ÿææ•°é‡å¿…é¡»å®Œå…¨ä¸€è‡´
         if (requiredCount == 0 ||
             contents->ingredients.size() != requiredCount)
         {
             return false;
         }
 
-        // ¼ÇÂ¼Ã¿¸öÅÌÄÚÊ³²ÄÊÇ·ñÒÑ¾­²ÎÓëÆ¥Åä
+        // è®°å½•æ¯ä¸ªç›˜å†…é£Ÿææ˜¯å¦å·²ç»å‚ä¸åŒ¹é…
         std::vector<bool> matched(
             contents->ingredients.size(), false);
 
-        // 4. ÖğÏî¼ì²é²ËÆ×ÖĞµÄÊ³²ÄÒªÇó
-        for (size_t i = 0;
+        // 4. é€é¡¹æ£€æŸ¥èœè°±ä¸­çš„é£Ÿæè¦æ±‚
+        for (std::size_t i = 0;
             i < recipe.ingredients.size(); i++)
         {
             const IngredientRequirement& requirement =
@@ -160,11 +160,11 @@ namespace overcooked {
 
             int count = 0;
 
-            // ±éÀú²ÍÅÌÖĞµÄÊµ¼ÊÊ³²Ä
-            for (size_t j = 0;
+            // éå†é¤ç›˜ä¸­çš„å®é™…é£Ÿæ
+            for (std::size_t j = 0;
                 j < contents->ingredients.size(); j++)
             {
-                // Ìø¹ıÒÑ¾­Æ¥ÅäµÄÊ³²Ä
+                // è·³è¿‡å·²ç»åŒ¹é…çš„é£Ÿæ
                 if (matched[j])
                 {
                     continue;
@@ -176,14 +176,14 @@ namespace overcooked {
                 const ItemState* item =
                     manager.GetItem(ingredientId);
 
-                // ¼ì²éÊ³²ÄÊÇ·ñÓĞĞ§
+                // æ£€æŸ¥é£Ÿææ˜¯å¦æœ‰æ•ˆ
                 if (item == nullptr ||
                     item->kind != ItemKind::Ingredient)
                 {
                     return false;
                 }
 
-                // ¼ì²éÖÖÀà¼°¼Ó¹¤×´Ì¬
+                // æ£€æŸ¥ç§ç±»åŠåŠ å·¥çŠ¶æ€
                 if (item->ingredient == requirement.ingredient &&
                     item->cutState == requirement.cutState &&
                     item->heatState == requirement.heatState)
@@ -191,7 +191,7 @@ namespace overcooked {
                     matched[j] = true;
                     count++;
 
-                    // ÒÑÂú×ãµ±Ç°Ê³²ÄµÄÊıÁ¿ÒªÇó
+                    // å·²æ»¡è¶³å½“å‰é£Ÿæçš„æ•°é‡è¦æ±‚
                     if (count == requirement.quantity)
                     {
                         break;
@@ -199,27 +199,26 @@ namespace overcooked {
                 }
             }
 
-            // µ±Ç°Ê³²ÄÊıÁ¿²»Âú×ãÒªÇó
+            // å½“å‰é£Ÿææ•°é‡ä¸æ»¡è¶³è¦æ±‚
             if (count != requirement.quantity)
             {
                 return false;
             }
         }
 
-        // ËùÓĞÊ³²Ä¾ù·ûºÏ²ËÆ×ÒªÇó
+        // æ‰€æœ‰é£Ÿæå‡ç¬¦åˆèœè°±è¦æ±‚
         return true;
     }
 
-    // 4. ³É²ËÅĞ¶¨
-    // ¸ù¾İ²ÍÅÌÄÚÈİÅĞ¶Ï×îÖÕ²ËÆ·
+    // æ ¹æ®é¤ç›˜å†…å®¹åˆ¤æ–­æœ€ç»ˆèœå“
     DishInfo EvaluateDish(
         const ItemManager& manager,
         ItemId plateId)
     {
-        // ³õÊ¼»¯Ä¬ÈÏÅĞ¶¨½á¹û
+        // åˆå§‹åŒ–é»˜è®¤åˆ¤å®šç»“æœ
         DishInfo dish;
 
-        // 1. ¼ì²é²ÍÅÌÊÇ·ñºÏ·¨
+        // 1. æ£€æŸ¥é¤ç›˜æ˜¯å¦åˆæ³•
         const ItemState* plate = manager.GetItem(plateId);
 
         if (plate == nullptr || plate->kind != ItemKind::Plate)
@@ -227,7 +226,7 @@ namespace overcooked {
             return dish;
         }
 
-        // 2. »ñÈ¡²ÍÅÌÄÚÈİ
+        // 2. è·å–é¤ç›˜å†…å®¹
         const PlateContents* contents = manager.GetPlateContents(plateId);
 
         if (contents == nullptr || contents->ingredients.empty())
@@ -235,10 +234,10 @@ namespace overcooked {
             return dish;
         }
 
-        // 3. ¼ì²éÊ³²ÄÊÇ·ñ´æÔÚÉÕ½¹Çé¿ö
-        for (size_t i = 0; i < contents->ingredients.size(); i++)
+        // 3. æ£€æŸ¥é£Ÿææ˜¯å¦å­˜åœ¨çƒ§ç„¦æƒ…å†µ
+        for (std::size_t i = 0; i < contents->ingredients.size(); i++)
         {
-            const ItemState* item =manager.GetItem(contents->ingredients[i]);
+            const ItemState* item = manager.GetItem(contents->ingredients[i]);
 
             if (item == nullptr || item->kind != ItemKind::Ingredient)
             {
@@ -251,18 +250,18 @@ namespace overcooked {
             }
         }
 
-        // ÉÕ½¹²ËÆ·²»ÄÜÕı³£³ö²Í
+        // çƒ§ç„¦èœå“ä¸èƒ½æ­£å¸¸å‡ºé¤
         if (dish.burnt)
         {
             return dish;
         }
 
-        // 4. »ñÈ¡È«²¿²ËÆ×
+        // 4. è·å–å…¨éƒ¨èœè°±
         const std::vector<RecipeDef>& recipes =
             GetAllRecipes();
 
-        // 5. Öğ¸öÆ¥Åä²ËÆ×
-        for (size_t i = 0; i < recipes.size(); i++)
+        // 5. é€ä¸ªåŒ¹é…èœè°±
+        for (std::size_t i = 0; i < recipes.size(); i++)
         {
             if (MatchesRecipe(manager, plateId, recipes[i]))
             {
@@ -273,7 +272,7 @@ namespace overcooked {
             }
         }
 
-        // Î´Æ¥ÅäÈÎºÎ²ËÆ×
+        // æœªåŒ¹é…ä»»ä½•èœè°±
         return dish;
     }
 

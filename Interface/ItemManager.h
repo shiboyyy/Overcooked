@@ -73,6 +73,9 @@ private:
 
     // 保存所有餐盘及其内部食材
     std::unordered_map<ItemId, PlateContents> plates;
+
+    // 餐盘允许容纳的最大食材数量
+    static const int kMaxPlateIngredients;
 };
 
 } // namespace overcooked
