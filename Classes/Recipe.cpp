@@ -277,4 +277,16 @@ namespace overcooked {
     }
 
 
+    // 保留 ClearPlate 的复用语义，只有正式出餐才消耗整盘。
+    bool ConsumeServedDish(ItemManager& manager, ItemId& heldItem)
+    {
+        const DishInfo dish = EvaluateDish(manager, heldItem);
+        if (!dish.completed || dish.burnt || !manager.RemoveItem(heldItem))
+        {
+            return false;
+        }
+        heldItem = kNoItem;
+        return true;
+    }
+
 } // namespace overcooked
