@@ -74,11 +74,6 @@ namespace overcooked
         Burnt           // 已经烧焦
     };
 
-  
-    // 食材加工时间常量
-    static const float kChopTime;
-    static const float kCookTime;
-    static const float kBurnTime;
 
     // 工位运行状态
     struct StationState

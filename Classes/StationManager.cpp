@@ -1,9 +1,9 @@
-/**
- * ÎÄ¼şÃû³Æ£ºStationManager.cpp
- * ÎÄ¼ş¹¦ÄÜ£ºÊµÏÖ¹¤Î»¹ÜÀíÀàµÄ¾ßÌå¹¦ÄÜ¡£
- * ¸ù¾İµØÍ¼ÅäÖÃ³õÊ¼»¯¹¤Î»£¬¹ÜÀí¹¤Î»ÔËĞĞ×´Ì¬£¬
- * Ìá¹©¹¤Î»²éÑ¯¡¢Ê³²ÄÏäÅäÖÃ¼°×´Ì¬ÖØÖÃµÈ²Ù×÷£¬
- * ÎªºóĞøÊ³²Ä¼Ó¹¤ºÍ¹¤Î»½»»¥Ìá¹©»ù´¡Ö§³Ö¡£
+ï»¿/**
+ * æ–‡ä»¶åç§°ï¼šStationManager.cpp
+ * æ–‡ä»¶åŠŸèƒ½ï¼šå®ç°å·¥ä½ç®¡ç†ç±»çš„å…·ä½“åŠŸèƒ½ã€‚
+ * æ ¹æ®åœ°å›¾é…ç½®åˆå§‹åŒ–å·¥ä½ï¼Œç®¡ç†å·¥ä½è¿è¡ŒçŠ¶æ€ï¼Œ
+ * æä¾›å·¥ä½æŸ¥è¯¢ã€é£Ÿæç®±é…ç½®åŠçŠ¶æ€é‡ç½®ç­‰æ“ä½œï¼Œ
+ * ä¸ºåç»­é£ŸæåŠ å·¥å’Œå·¥ä½äº¤äº’æä¾›åŸºç¡€æ”¯æŒã€‚
  */
 
 #include "StationManager.h"
@@ -14,28 +14,28 @@
 namespace overcooked 
 {
     
-    // Ê³²Ä¼Ó¹¤Ê±¼ä£¬µ¥Î»ÎªÃë
+    // é£ŸæåŠ å·¥æ—¶é—´ï¼Œå•ä½ä¸ºç§’
     const float StationManager::kChopTime = 3.0f;
     const float StationManager::kCookTime = 5.0f;
     const float StationManager::kBurnTime = 10.0f;
 
-    // ¸ù¾İµØÍ¼³õÊ¼»¯ËùÓĞ¹¤Î»
+    // æ ¹æ®åœ°å›¾åˆå§‹åŒ–æ‰€æœ‰å·¥ä½
     bool StationManager::Initialize(const MapDefinition& map)
     {
-        // ÁÙÊ±±£´æĞÂµØÍ¼µÄ¹¤Î»
+        // ä¸´æ—¶ä¿å­˜æ–°åœ°å›¾çš„å·¥ä½
         std::unordered_map<StationId, StationState>
             newStations;
 
         for (const StationPlacement& placement :
             map.stations)
         {
-            // ¼ì²é¹¤Î»±àºÅÊÇ·ñºÏ·¨
+            // æ£€æŸ¥å·¥ä½ç¼–å·æ˜¯å¦åˆæ³•
             if (placement.id == kNoStation)
             {
                 return false;
             }
 
-            // ¼ì²é¹¤Î»ÀàĞÍÊÇ·ñºÏ·¨
+            // æ£€æŸ¥å·¥ä½ç±»å‹æ˜¯å¦åˆæ³•
             int kind = static_cast<int>(placement.kind);
 
             if (kind <= 0 || kind >= kStationKindCount)
@@ -43,41 +43,43 @@ namespace overcooked
                 return false;
             }
 
-            // ¼ì²é¹¤Î»±àºÅÊÇ·ñÖØ¸´
+            // æ£€æŸ¥å·¥ä½ç¼–å·æ˜¯å¦é‡å¤
             if (newStations.find(placement.id) !=
                 newStations.end())
             {
                 return false;
             }
 
-            // ´´½¨¹¤Î»ÔËĞĞ×´Ì¬
+            // åˆ›å»ºå·¥ä½è¿è¡ŒçŠ¶æ€
             StationState state;
 
             state.id = placement.id;
             state.kind = placement.kind;
-            state.supplyIngredient = IngredientKind::None;
+            // åœ°å›¾ä¸Šé…ç½®äº†å–æ–™ç‚¹çš„é£Ÿæï¼ˆStationPlacement::providesIngredientï¼‰ï¼Œ
+            // å¼€å±€ç›´æ¥é‡‡ç”¨ï¼›å…¶ä»–å·¥ä½è¿™ä¸ªå­—æ®µæ˜¯ IngredientKind::Noneã€‚
+            state.supplyIngredient = placement.providesIngredient;
             state.itemId = kNoItem;
             state.processState = StationProcessState::Idle;
             state.elapsedTime = 0.0f;
 
-            // ½«¹¤Î»¼ÓÈëÁÙÊ±ÈİÆ÷
+            // å°†å·¥ä½åŠ å…¥ä¸´æ—¶å®¹å™¨
             newStations.emplace(state.id, state);
         }
 
-        // È«²¿¼ì²éÍ¨¹ıºóÌæ»»Ô­ÓĞ¹¤Î»
+        // å…¨éƒ¨æ£€æŸ¥é€šè¿‡åæ›¿æ¢åŸæœ‰å·¥ä½
         stations.swap(newStations);
 
         return true;
     }
 
-    // ÅĞ¶Ï¹¤Î»ÊÇ·ñ´æÔÚ
+    // åˆ¤æ–­å·¥ä½æ˜¯å¦å­˜åœ¨
     bool StationManager::HasStation(
         StationId id) const
     {
         return stations.find(id) != stations.end();
     }
 
-    // ²éÑ¯Ö¸¶¨¹¤Î»µÄ×´Ì¬
+    // æŸ¥è¯¢æŒ‡å®šå·¥ä½çš„çŠ¶æ€
     const StationState* StationManager::GetStation(
         StationId id) const
     {
@@ -91,7 +93,7 @@ namespace overcooked
         return &it->second;
     }
 
-    // »ñÈ¡¿ÉĞŞ¸ÄµÄ¹¤Î»×´Ì¬
+    // è·å–å¯ä¿®æ”¹çš„å·¥ä½çŠ¶æ€
     StationState* StationManager::GetMutableStation(
         StationId id)
     {
@@ -105,20 +107,20 @@ namespace overcooked
         return &it->second;
     }
 
-    // »ñÈ¡ËùÓĞ¹¤Î»µÄ×´Ì¬
+    // è·å–æ‰€æœ‰å·¥ä½çš„çŠ¶æ€
     const std::unordered_map<StationId, StationState>&
         StationManager::GetAllStations() const
     {
         return stations;
     }
 
-    // »ñÈ¡¹¤Î»ÊıÁ¿
+    // è·å–å·¥ä½æ•°é‡
     int StationManager::GetStationCount() const
     {
         return static_cast<int>(stations.size());
     }
 
-    // ÉèÖÃÊ³²ÄÏä¹©Ó¦µÄÊ³²ÄÖÖÀà
+    // è®¾ç½®é£Ÿæç®±ä¾›åº”çš„é£Ÿæç§ç±»
     ActionResult StationManager::SetCrateIngredient(
         StationId id,
         IngredientKind ingredient)
@@ -127,7 +129,7 @@ namespace overcooked
 
         StationState* station = GetMutableStation(id);
 
-        // ¹¤Î»²»´æÔÚ
+        // å·¥ä½ä¸å­˜åœ¨
         if (station == nullptr)
         {
             result.actionReason =
@@ -136,7 +138,7 @@ namespace overcooked
             return result;
         }
 
-        // Ö»ÓĞÊ³²ÄÏä¿ÉÒÔÅäÖÃ¹©Ó¦Ê³²Ä
+        // åªæœ‰é£Ÿæç®±å¯ä»¥é…ç½®ä¾›åº”é£Ÿæ
         if (station->kind != StationKind::kCrate)
         {
             result.actionReason =
@@ -145,7 +147,7 @@ namespace overcooked
             return result;
         }
 
-        // ¼ì²éÊ³²ÄÀàĞÍÊÇ·ñºÏ·¨
+        // æ£€æŸ¥é£Ÿæç±»å‹æ˜¯å¦åˆæ³•
         if (ingredient != IngredientKind::Bun &&
             ingredient != IngredientKind::Lettuce &&
             ingredient != IngredientKind::Tomato &&
@@ -157,7 +159,7 @@ namespace overcooked
             return result;
         }
 
-        // ÉèÖÃ¹©Ó¦µÄÊ³²Ä
+        // è®¾ç½®ä¾›åº”çš„é£Ÿæ
         station->supplyIngredient = ingredient;
 
         result.success = true;
@@ -165,7 +167,7 @@ namespace overcooked
         return result;
     }
 
-    // ÖØÖÃ¹¤Î»ÔËĞĞ×´Ì¬
+    // é‡ç½®å·¥ä½è¿è¡ŒçŠ¶æ€
     void StationManager::Reset()
     {
         for (auto& entry : stations)
@@ -179,52 +181,52 @@ namespace overcooked
         }
     }
 
-    // ´ÓÊ³²ÄÏä»ñÈ¡Ê³²Ä
+    // ä»é£Ÿæç®±è·å–é£Ÿæ
     ActionResult StationManager::SupplyIngredient(StationId id,ItemManager& itemManager,ItemId& heldItem)
     {
         ActionResult result;
 
         const StationState* station = GetStation(id);
 
-        // ¼ì²é¹¤Î»ÊÇ·ñ´æÔÚ
+        // æ£€æŸ¥å·¥ä½æ˜¯å¦å­˜åœ¨
         if (station == nullptr)
         {
             result.actionReason = ActionDenialReason::kInvalidStation;
             return result;
         }
 
-        // ¼ì²éÊÇ·ñÎªÊ³²ÄÏä
+        // æ£€æŸ¥æ˜¯å¦ä¸ºé£Ÿæç®±
         if (station->kind != StationKind::kCrate)
         {
             result.actionReason = ActionDenialReason::kWrongItem;
             return result;
         }
 
-        // Íæ¼ÒÒÑ¾­³ÖÓĞÎïÆ·
+        // ç©å®¶å·²ç»æŒæœ‰ç‰©å“
         if (heldItem != kNoItem)
         {
             result.actionReason = ActionDenialReason::kWrongItem;
             return result;
         }
 
-        // ¼ì²éÊ³²ÄÏäÊÇ·ñÒÑÅäÖÃ
+        // æ£€æŸ¥é£Ÿæç®±æ˜¯å¦å·²é…ç½®
         if (station->supplyIngredient == IngredientKind::None)
         {
             result.actionReason = ActionDenialReason::kWrongIngredient;
             return result;
         }
 
-        // ´´½¨¶ÔÓ¦ÖÖÀàµÄÊ³²Ä
+        // åˆ›å»ºå¯¹åº”ç§ç±»çš„é£Ÿæ
         ItemId newItem = itemManager.CreateIngredient(station->supplyIngredient);
 
-        // ¼ì²éÎïÆ·ÊÇ·ñ´´½¨³É¹¦
+        // æ£€æŸ¥ç‰©å“æ˜¯å¦åˆ›å»ºæˆåŠŸ
         if (newItem == kNoItem)
         {
             result.actionReason =  ActionDenialReason::kItemLimitReached;
             return result;
         }
 
-        // ·µ»ØĞÂ´´½¨µÄÎïÆ·±àºÅ
+        // è¿”å›æ–°åˆ›å»ºçš„ç‰©å“ç¼–å·
         heldItem = newItem;
 
         result.success = true;
@@ -232,52 +234,52 @@ namespace overcooked
         return result;
     }
 
-    // ´Ó×°ÅÌÌ¨»ñÈ¡¿Õ²ÍÅÌ
+    // ä»è£…ç›˜å°è·å–ç©ºé¤ç›˜
     ActionResult StationManager::SupplyPlate(StationId id,ItemManager& itemManager,ItemId& heldItem)
     {
         ActionResult result;
 
         const StationState* station = GetStation(id);
 
-        // ¼ì²é¹¤Î»ÊÇ·ñ´æÔÚ
+        // æ£€æŸ¥å·¥ä½æ˜¯å¦å­˜åœ¨
         if (station == nullptr)
         {
             result.actionReason = ActionDenialReason::kInvalidStation;
             return result;
         }
 
-        // ¼ì²éÊÇ·ñÎª×°ÅÌÌ¨
+        // æ£€æŸ¥æ˜¯å¦ä¸ºè£…ç›˜å°
         if (station->kind != StationKind::kPlateStation)
         {
             result.actionReason = ActionDenialReason::kWrongItem;
             return result;
         }
 
-        // Íæ¼ÒÒÑ¾­³ÖÓĞÎïÆ·
+        // ç©å®¶å·²ç»æŒæœ‰ç‰©å“
         if (heldItem != kNoItem)
         {
             result.actionReason = ActionDenialReason::kWrongItem;
             return result;
         }
 
-        // ×°ÅÌÌ¨ÉÏÒÑÓĞÎïÆ·Ê±²»ÄÜ¹©Ó¦ĞÂ²ÍÅÌ
+        // è£…ç›˜å°ä¸Šå·²æœ‰ç‰©å“æ—¶ä¸èƒ½ä¾›åº”æ–°é¤ç›˜
         if (!station->IsEmpty())
         {
             result.actionReason = ActionDenialReason::kStationOccupied;
             return result;
         }
 
-        // ´´½¨¿Õ²ÍÅÌ
+        // åˆ›å»ºç©ºé¤ç›˜
         ItemId newItem = itemManager.CreatePlate();
 
-        // ¼ì²é²ÍÅÌÊÇ·ñ´´½¨³É¹¦
+        // æ£€æŸ¥é¤ç›˜æ˜¯å¦åˆ›å»ºæˆåŠŸ
         if (newItem == kNoItem)
         {
             result.actionReason = ActionDenialReason::kItemLimitReached;
             return result;
         }
 
-        // ·µ»Ø²ÍÅÌ±àºÅ
+        // è¿”å›é¤ç›˜ç¼–å·
         heldItem = newItem;
 
         result.success = true;
@@ -285,28 +287,28 @@ namespace overcooked
         return result;
     }
 
-    // ½«Íæ¼Ò³ÖÓĞµÄÎïÆ··ÅÖÃµ½Ö¸¶¨¹¤Î»
+    // å°†ç©å®¶æŒæœ‰çš„ç‰©å“æ”¾ç½®åˆ°æŒ‡å®šå·¥ä½
     ActionResult StationManager::PlaceItem(StationId id,ItemManager& itemManager,ItemId& heldItem)
     {
         ActionResult result;
 
         StationState* station = GetMutableStation(id);
 
-        // ¼ì²é¹¤Î»ÊÇ·ñ´æÔÚ
+        // æ£€æŸ¥å·¥ä½æ˜¯å¦å­˜åœ¨
         if (station == nullptr)
         {
             result.actionReason = ActionDenialReason::kInvalidStation;
             return result;
         }
 
-        // ¼ì²éÍæ¼ÒÊÇ·ñ³ÖÓĞÎïÆ·
+        // æ£€æŸ¥ç©å®¶æ˜¯å¦æŒæœ‰ç‰©å“
         if (heldItem == kNoItem)
         {
             result.actionReason = ActionDenialReason::kInvalidItem;
             return result;
         }
 
-        // ²éÑ¯ÎïÆ·×´Ì¬
+        // æŸ¥è¯¢ç‰©å“çŠ¶æ€
         const ItemState* item = itemManager.GetItem(heldItem);
 
         if (item == nullptr)
@@ -315,14 +317,14 @@ namespace overcooked
             return result;
         }
 
-        // ÒÑ¾­×°ÅÌµÄÊ³²Ä²»ÄÜµ¥¶À·ÅÖÃ
+        // å·²ç»è£…ç›˜çš„é£Ÿæä¸èƒ½å•ç‹¬æ”¾ç½®
         if (itemManager.IsIngredientInPlate(heldItem))
         {
             result.actionReason = ActionDenialReason::kWrongItem;
             return result;
         }
 
-        // ·ÀÖ¹Í¬Ò»ÎïÆ·Í¬Ê±³öÏÖÔÚ¶à¸ö¹¤Î»
+        // é˜²æ­¢åŒä¸€ç‰©å“åŒæ—¶å‡ºç°åœ¨å¤šä¸ªå·¥ä½
         for (const auto& entry : stations)
         {
             if (entry.second.itemId == heldItem)
@@ -332,17 +334,17 @@ namespace overcooked
             }
         }
 
-        // ¼ì²é¹¤Î»ÊÇ·ñÒÑ¾­´æ·ÅÎïÆ·
+        // æ£€æŸ¥å·¥ä½æ˜¯å¦å·²ç»å­˜æ”¾ç‰©å“
         if (!station->IsEmpty())
         {
             result.actionReason = ActionDenialReason::kStationOccupied;
             return result;
         }
 
-        // ¸ù¾İ¹¤Î»ÀàĞÍ¼ì²éÎïÆ·ÊÇ·ñ·ûºÏÒªÇó
+        // æ ¹æ®å·¥ä½ç±»å‹æ£€æŸ¥ç‰©å“æ˜¯å¦ç¬¦åˆè¦æ±‚
         switch (station->kind)
         {
-            // ÆÕÍ¨Ì¨ÃæÔÊĞí·ÅÖÃÊ³²ÄºÍ²ÍÅÌ
+            // æ™®é€šå°é¢å…è®¸æ”¾ç½®é£Ÿæå’Œé¤ç›˜
             case StationKind::kCounter:
             {
                 if (item->kind != ItemKind::Ingredient &&
@@ -355,7 +357,7 @@ namespace overcooked
                 break;
             }
 
-            // ÇĞ²ËÌ¨Ö»ÔÊĞí·ÅÖÃÉú²ËºÍ·¬ÇÑ
+            // åˆ‡èœå°åªå…è®¸æ”¾ç½®ç”Ÿèœå’Œç•ªèŒ„
             case StationKind::kCuttingBoard:
             {
                 if (item->kind != ItemKind::Ingredient)
@@ -374,7 +376,7 @@ namespace overcooked
                 break;
             }
 
-            // Â¯ÔîÖ»ÔÊĞí·ÅÖÃÈâ±ı
+            // ç‚‰ç¶åªå…è®¸æ”¾ç½®è‚‰é¥¼
             case StationKind::kStove:
             {
                 if (item->kind != ItemKind::Ingredient)
@@ -392,7 +394,7 @@ namespace overcooked
                 break;
             }
 
-            // ×°ÅÌÌ¨Ö»ÔÊĞíÖ±½Ó·ÅÖÃ²ÍÅÌ
+            // è£…ç›˜å°åªå…è®¸ç›´æ¥æ”¾ç½®é¤ç›˜
             case StationKind::kPlateStation:
             {
                 if (item->kind != ItemKind::Plate)
@@ -404,7 +406,7 @@ namespace overcooked
                 break;
             }
 
-            // ÆäËû¹¤Î»Ôİ²»Ö§³ÖÎïÆ··ÅÖÃ
+            // å…¶ä»–å·¥ä½æš‚ä¸æ”¯æŒç‰©å“æ”¾ç½®
             default:
             {
                 result.actionReason = ActionDenialReason::kWrongItem;
@@ -412,22 +414,22 @@ namespace overcooked
             }
         }
 
-        // ½«ÎïÆ··ÅÈë¹¤Î»
+        // å°†ç‰©å“æ”¾å…¥å·¥ä½
         station->itemId = heldItem;
         station->elapsedTime = 0.0f;
         station->processState = StationProcessState::Idle;
 
-        // ¸ù¾İÈâ±ıµ±Ç°×´Ì¬ÉèÖÃÂ¯Ôî¼Ó¹¤×´Ì¬
+        // æ ¹æ®è‚‰é¥¼å½“å‰çŠ¶æ€è®¾ç½®ç‚‰ç¶åŠ å·¥çŠ¶æ€
         if (station->kind == StationKind::kStove)
         {
-            // Î´¼ÓÈÈµÄÈâ±ı£¬´Ó0Ãë¿ªÊ¼¼ÓÈÈ
+            // æœªåŠ çƒ­çš„è‚‰é¥¼ï¼Œä»0ç§’å¼€å§‹åŠ çƒ­
             if (item->heatState == HeatState::Unheated)
             {
                 station->processState =
                     StationProcessState::Processing;
             }
 
-            // ÒÑ¼åÊìµÄÈâ±ı£¬´Ó¼åÊìÊ±¼ä¼ÌĞø¼ÓÈÈ
+            // å·²ç…ç†Ÿçš„è‚‰é¥¼ï¼Œä»ç…ç†Ÿæ—¶é—´ç»§ç»­åŠ çƒ­
             else if (item->heatState == HeatState::Cooked)
             {
                 station->elapsedTime = kCookTime;
@@ -436,7 +438,7 @@ namespace overcooked
                     StationProcessState::Finished;
             }
 
-            // ÒÑÉÕ½¹µÄÈâ±ı²»ÔÙ¼ÌĞø¼ÓÈÈ
+            // å·²çƒ§ç„¦çš„è‚‰é¥¼ä¸å†ç»§ç»­åŠ çƒ­
             else if (item->heatState == HeatState::Burnt)
             {
                 station->elapsedTime = kBurnTime;
@@ -446,28 +448,28 @@ namespace overcooked
             }
         }
 
-        // Çå¿ÕÍæ¼ÒÊÖ³ÖÎïÆ·
+        // æ¸…ç©ºç©å®¶æ‰‹æŒç‰©å“
         heldItem = kNoItem;
 
         result.success = true;
         return result;
     }
 
-    // ´ÓÖ¸¶¨¹¤Î»È¡»ØÎïÆ·
+    // ä»æŒ‡å®šå·¥ä½å–å›ç‰©å“
     ActionResult StationManager::TakeItem(StationId id,ItemManager& itemManager,ItemId& heldItem)
     {
         ActionResult result;
 
         StationState* station = GetMutableStation(id);
 
-        // ¼ì²é¹¤Î»ÊÇ·ñ´æÔÚ
+        // æ£€æŸ¥å·¥ä½æ˜¯å¦å­˜åœ¨
         if (station == nullptr)
         {
             result.actionReason = ActionDenialReason::kInvalidStation;
             return result;
         }
 
-        // ¼ì²é¹¤Î»ÊÇ·ñÖ§³ÖÎïÆ·È¡»Ø
+        // æ£€æŸ¥å·¥ä½æ˜¯å¦æ”¯æŒç‰©å“å–å›
         switch (station->kind)
         {
             case StationKind::kCounter:
@@ -481,34 +483,34 @@ namespace overcooked
                 return result;
         }
 
-        // Íæ¼ÒÒÑ¾­³ÖÓĞÎïÆ·
+        // ç©å®¶å·²ç»æŒæœ‰ç‰©å“
         if (heldItem != kNoItem)
         {
             result.actionReason = ActionDenialReason::kWrongItem;
             return result;
         }
 
-        // ¼ì²é¹¤Î»ÊÇ·ñÎª¿Õ
+        // æ£€æŸ¥å·¥ä½æ˜¯å¦ä¸ºç©º
         if (station->IsEmpty())
         {
             result.actionReason = ActionDenialReason::kStationEmpty;
             return result;
         }
 
-        // ¼ì²é¹¤Î»ÉÏµÄÎïÆ·ÊÇ·ñÈÔÈ»´æÔÚ
+        // æ£€æŸ¥å·¥ä½ä¸Šçš„ç‰©å“æ˜¯å¦ä»ç„¶å­˜åœ¨
         if (!itemManager.HasItem(station->itemId))
         {
             result.actionReason = ActionDenialReason::kInvalidItem;
             return result;
         }
 
-        // ½«¹¤Î»ÉÏµÄÎïÆ·½»¸øÍæ¼Ò
+        // å°†å·¥ä½ä¸Šçš„ç‰©å“äº¤ç»™ç©å®¶
         heldItem = station->itemId;
 
-        // Çå³ı¹¤Î»ÉÏµÄÎïÆ·¼ÇÂ¼
+        // æ¸…é™¤å·¥ä½ä¸Šçš„ç‰©å“è®°å½•
         station->itemId = kNoItem;
 
-        // ÖØÖÃ¹¤Î»¼Ó¹¤×´Ì¬
+        // é‡ç½®å·¥ä½åŠ å·¥çŠ¶æ€
         station->elapsedTime = 0.0f;
         station->processState = StationProcessState::Idle;
 
@@ -517,14 +519,14 @@ namespace overcooked
         return result;
     }
 
-    // ¿ªÊ¼ÇĞÅäÊ³²Ä
+    // å¼€å§‹åˆ‡é…é£Ÿæ
     ActionResult StationManager::StartChopping(StationId id,ItemManager& itemManager)
     {
         ActionResult result;
 
         StationState* station = GetMutableStation(id);
 
-        // ¼ì²é¹¤Î»ÊÇ·ñ´æÔÚ
+        // æ£€æŸ¥å·¥ä½æ˜¯å¦å­˜åœ¨
         if (station == nullptr)
         {
             result.actionReason =
@@ -532,21 +534,21 @@ namespace overcooked
             return result;
         }
 
-        // Ö»ÓĞÇĞ²ËÌ¨¿ÉÒÔÖ´ĞĞÇĞÅä²Ù×÷
+        // åªæœ‰åˆ‡èœå°å¯ä»¥æ‰§è¡Œåˆ‡é…æ“ä½œ
         if (station->kind != StationKind::kCuttingBoard)
         {
             result.actionReason = ActionDenialReason::kWrongItem;
             return result;
         }
 
-        // ¼ì²éÇĞ²ËÌ¨ÉÏÊÇ·ñ´æÔÚÎïÆ·
+        // æ£€æŸ¥åˆ‡èœå°ä¸Šæ˜¯å¦å­˜åœ¨ç‰©å“
         if (station->IsEmpty())
         {
             result.actionReason = ActionDenialReason::kStationEmpty;
             return result;
         }
 
-        // ²éÑ¯Ê³²Ä×´Ì¬
+        // æŸ¥è¯¢é£ŸæçŠ¶æ€
         const ItemState* item = itemManager.GetItem(station->itemId);
 
         if (item == nullptr)
@@ -555,42 +557,42 @@ namespace overcooked
             return result;
         }
 
-        // ¼ì²éÎïÆ·ÀàĞÍ
+        // æ£€æŸ¥ç‰©å“ç±»å‹
         if (item->kind != ItemKind::Ingredient)
         {
             result.actionReason = ActionDenialReason::kWrongItem;
             return result;
         }
 
-        // Ö»ÓĞÉú²ËºÍ·¬ÇÑ¿ÉÒÔÇĞÅä
+        // åªæœ‰ç”Ÿèœå’Œç•ªèŒ„å¯ä»¥åˆ‡é…
         if (item->ingredient != IngredientKind::Lettuce && item->ingredient != IngredientKind::Tomato)
         {
             result.actionReason = ActionDenialReason::kWrongIngredient;
             return result;
         }
 
-        // ÒÑ¾­×°ÅÌµÄÊ³²Ä²»ÄÜ¼Ó¹¤
+        // å·²ç»è£…ç›˜çš„é£Ÿæä¸èƒ½åŠ å·¥
         if (itemManager.IsIngredientInPlate(station->itemId))
         {
             result.actionReason = ActionDenialReason::kWrongItem;
             return result;
         }
 
-        // ÒÑ¾­ÇĞºÃµÄÊ³²Ä²»ÄÜÔÙ´ÎÇĞÅä
+        // å·²ç»åˆ‡å¥½çš„é£Ÿæä¸èƒ½å†æ¬¡åˆ‡é…
         if (item->cutState == CutState::Chopped)
         {
             result.actionReason = ActionDenialReason::kAlreadyChopped;
             return result;
         }
 
-        // ·ÀÖ¹ÖØ¸´Æô¶¯¼Ó¹¤
+        // é˜²æ­¢é‡å¤å¯åŠ¨åŠ å·¥
         if (station->processState == StationProcessState::Processing)
         {
             result.actionReason = ActionDenialReason::kProcessing;
             return result;
         }
 
-        // ¿ªÊ¼¼Ó¹¤£¬³õÊ¼»¯¼ÆÊ±
+        // å¼€å§‹åŠ å·¥ï¼Œåˆå§‹åŒ–è®¡æ—¶
         station->elapsedTime = 0.0f;
 
         station->processState = StationProcessState::Processing;
@@ -600,12 +602,12 @@ namespace overcooked
         return result;
     }
 
-    // ²éÑ¯Ö¸¶¨¹¤Î»µÄ¼Ó¹¤½ø¶È
+    // æŸ¥è¯¢æŒ‡å®šå·¥ä½çš„åŠ å·¥è¿›åº¦
     float StationManager::GetProgress(StationId id) const
     {
         const StationState* station = GetStation(id);
 
-        // ÎŞĞ§¹¤Î»»ò¿Õ¹¤Î»
+        // æ— æ•ˆå·¥ä½æˆ–ç©ºå·¥ä½
         if (station == nullptr || station->IsEmpty())
         {
             return 0.0f;
@@ -613,7 +615,7 @@ namespace overcooked
 
         float progress = 0.0f;
 
-        // ÇĞ²ËÌ¨½ø¶È
+        // åˆ‡èœå°è¿›åº¦
         if (station->kind == StationKind::kCuttingBoard)
         {
             if (station->processState == StationProcessState::Processing)
@@ -626,29 +628,29 @@ namespace overcooked
             }
         }
 
-        // Â¯Ôî½ø¶È
+        // ç‚‰ç¶è¿›åº¦
         else if (station->kind == StationKind::kStove)
         {
-            // ¼åÊìÇ°µÄ¼Ó¹¤½ø¶È
+            // ç…ç†Ÿå‰çš„åŠ å·¥è¿›åº¦
             if (station->processState == StationProcessState::Processing)
             {
                 progress = station->elapsedTime / kCookTime;
             }
 
-            // ¼åÊìºóµÄÉÕ½¹½ø¶È
+            // ç…ç†Ÿåçš„çƒ§ç„¦è¿›åº¦
             else if (station->processState == StationProcessState::Finished)
             {
                 progress = (station->elapsedTime - kCookTime) / (kBurnTime - kCookTime);
             }
 
-            // ÒÑ¾­ÉÕ½¹
+            // å·²ç»çƒ§ç„¦
             else if (station->processState == StationProcessState::Burnt)
             {
                 progress = 1.0f;
             }
         }
 
-        // ½«½ø¶ÈÏŞÖÆÔÚ0~1Ö®¼ä
+        // å°†è¿›åº¦é™åˆ¶åœ¨0~1ä¹‹é—´
         if (progress < 0.0f)
         {
             return 0.0f;
@@ -663,27 +665,27 @@ namespace overcooked
     }
 
 
-    // ¸üĞÂËùÓĞ¹¤Î»µÄ¼Ó¹¤×´Ì¬
+    // æ›´æ–°æ‰€æœ‰å·¥ä½çš„åŠ å·¥çŠ¶æ€
     void StationManager::Update(float deltaTime,ItemManager& itemManager)
     {
-        // ºöÂÔÎŞĞ§µÄÊ±¼ä²ÎÊı
+        // å¿½ç•¥æ— æ•ˆçš„æ—¶é—´å‚æ•°
         if (!std::isfinite(deltaTime) || deltaTime <= 0.0f)
         {
             return;
         }
 
-        // ±éÀúËùÓĞ¹¤Î»
+        // éå†æ‰€æœ‰å·¥ä½
         for (auto& entry : stations)
         {
             StationState& station = entry.second;
 
-            // ¿Õ¹¤Î»²»ĞèÒª¸üĞÂ
+            // ç©ºå·¥ä½ä¸éœ€è¦æ›´æ–°
             if (station.IsEmpty())
             {
                 continue;
             }
 
-            // ¸ù¾İ¹¤Î»ÀàĞÍÖ´ĞĞ¶ÔÓ¦µÄ¼Ó¹¤Âß¼­
+            // æ ¹æ®å·¥ä½ç±»å‹æ‰§è¡Œå¯¹åº”çš„åŠ å·¥é€»è¾‘
             switch (station.kind)
             {
                 case StationKind::kCuttingBoard:
@@ -700,16 +702,16 @@ namespace overcooked
         }
     }
 
-    // ¸üĞÂÇĞ²ËÌ¨¼Ó¹¤×´Ì¬
+    // æ›´æ–°åˆ‡èœå°åŠ å·¥çŠ¶æ€
     void StationManager::UpdateCuttingBoard(StationState& station,float deltaTime,ItemManager& itemManager)
     {
-        // Ö»¸üĞÂÕıÔÚ¼Ó¹¤µÄÇĞ²ËÌ¨
+        // åªæ›´æ–°æ­£åœ¨åŠ å·¥çš„åˆ‡èœå°
         if (station.processState !=StationProcessState::Processing)
         {
             return;
         }
 
-        // ¼ì²éÊ³²ÄÊÇ·ñ´æÔÚ
+        // æ£€æŸ¥é£Ÿææ˜¯å¦å­˜åœ¨
         if (!itemManager.HasItem(station.itemId))
         {
             station.elapsedTime = 0.0f;
@@ -719,16 +721,16 @@ namespace overcooked
             return;
         }
 
-        // ÀÛ¼Ó¼Ó¹¤Ê±¼ä
+        // ç´¯åŠ åŠ å·¥æ—¶é—´
         station.elapsedTime += deltaTime;
 
-        // ÉĞÎ´´ïµ½¼Ó¹¤Ê±¼ä
+        // å°šæœªè¾¾åˆ°åŠ å·¥æ—¶é—´
         if (station.elapsedTime < kChopTime)
         {
             return;
         }
 
-        // Íê³ÉÊ³²ÄÇĞÅä
+        // å®Œæˆé£Ÿæåˆ‡é…
         ActionResult result = itemManager.ChopIngredient(station.itemId);
 
         if (result.success)
@@ -739,17 +741,17 @@ namespace overcooked
         }
         else
         {
-            // ¼Ó¹¤Ê§°Ü£¬ÖØÖÃ¼Ó¹¤×´Ì¬
+            // åŠ å·¥å¤±è´¥ï¼Œé‡ç½®åŠ å·¥çŠ¶æ€
             station.elapsedTime = 0.0f;
 
             station.processState = StationProcessState::Idle;
         }
     }
 
-    // ¸üĞÂÂ¯Ôî¼ÓÈÈ×´Ì¬
+    // æ›´æ–°ç‚‰ç¶åŠ çƒ­çŠ¶æ€
     void StationManager::UpdateStove(StationState& station,float deltaTime,ItemManager& itemManager)
     {
-        // Ö»ÓĞÕıÔÚ¼ÓÈÈ»òÒÑ¾­¼åÊìµÄÈâ±ıĞèÒª¼ÌĞø¼ÆÊ±
+        // åªæœ‰æ­£åœ¨åŠ çƒ­æˆ–å·²ç»ç…ç†Ÿçš„è‚‰é¥¼éœ€è¦ç»§ç»­è®¡æ—¶
         if (station.processState !=
             StationProcessState::Processing &&
             station.processState !=
@@ -758,10 +760,10 @@ namespace overcooked
             return;
         }
 
-        // »ñÈ¡Â¯ÔîÉÏµÄÊ³²Ä
+        // è·å–ç‚‰ç¶ä¸Šçš„é£Ÿæ
         const ItemState* item = itemManager.GetItem(station.itemId);
 
-        // ¼ì²éÊ³²ÄÊÇ·ñ´æÔÚ
+        // æ£€æŸ¥é£Ÿææ˜¯å¦å­˜åœ¨
         if (item == nullptr)
         {
             station.elapsedTime = 0.0f;
@@ -771,10 +773,10 @@ namespace overcooked
             return;
         }
 
-        // ÀÛ¼Ó¼ÓÈÈÊ±¼ä
+        // ç´¯åŠ åŠ çƒ­æ—¶é—´
         station.elapsedTime += deltaTime;
 
-        // µÚÒ»½×¶Î£º½«ÉúÈâ±ı¼åÊì
+        // ç¬¬ä¸€é˜¶æ®µï¼šå°†ç”Ÿè‚‰é¥¼ç…ç†Ÿ
         if (item->heatState == HeatState::Unheated && station.elapsedTime >= kCookTime)
         {
             ActionResult result = itemManager.CookIngredient(station.itemId);
@@ -791,10 +793,10 @@ namespace overcooked
             station.processState = StationProcessState::Finished;
         }
 
-        // ÖØĞÂ»ñÈ¡Èâ±ı×´Ì¬
+        // é‡æ–°è·å–è‚‰é¥¼çŠ¶æ€
         item = itemManager.GetItem(station.itemId);
 
-        // µÚ¶ş½×¶Î£º½«¹ı¶È¼ÓÈÈµÄÈâ±ıÉÕ½¹
+        // ç¬¬äºŒé˜¶æ®µï¼šå°†è¿‡åº¦åŠ çƒ­çš„è‚‰é¥¼çƒ§ç„¦
         if (item != nullptr &&
             item->heatState == HeatState::Cooked &&
             station.elapsedTime >= kBurnTime)
@@ -816,28 +818,28 @@ namespace overcooked
         }
     }
 
-    // ¶ªÆúÍæ¼ÒÊÖ³ÖÎïÆ·
+    // ä¸¢å¼ƒç©å®¶æ‰‹æŒç‰©å“
     ActionResult StationManager::DiscardItem(StationId id,ItemManager& itemManager,ItemId& heldItem)
     {
         ActionResult result;
 
         const StationState* station = GetStation(id);
 
-        // ¼ì²é¹¤Î»ÊÇ·ñ´æÔÚ
+        // æ£€æŸ¥å·¥ä½æ˜¯å¦å­˜åœ¨
         if (station == nullptr)
         {
             result.actionReason = ActionDenialReason::kInvalidStation;
             return result;
         }
 
-        // Ö»ÓĞÀ¬»øÍ°¿ÉÒÔÖ´ĞĞ¶ªÆú²Ù×÷
+        // åªæœ‰åƒåœ¾æ¡¶å¯ä»¥æ‰§è¡Œä¸¢å¼ƒæ“ä½œ
         if (station->kind != StationKind::kTrash)
         {
             result.actionReason = ActionDenialReason::kWrongItem;
             return result;
         }
 
-        // ¼ì²éÊÖ³ÖÎïÆ·ÊÇ·ñÓĞĞ§
+        // æ£€æŸ¥æ‰‹æŒç‰©å“æ˜¯å¦æœ‰æ•ˆ
         if (heldItem == kNoItem ||
             !itemManager.HasItem(heldItem))
         {
@@ -845,14 +847,14 @@ namespace overcooked
             return result;
         }
 
-        // ÒÑ¾­×°ÅÌµÄÊ³²Ä²»ÄÜµ¥¶À¶ªÆú
+        // å·²ç»è£…ç›˜çš„é£Ÿæä¸èƒ½å•ç‹¬ä¸¢å¼ƒ
         if (itemManager.IsIngredientInPlate(heldItem))
         {
             result.actionReason = ActionDenialReason::kWrongItem;
             return result;
         }
 
-        // ·ÀÖ¹É¾³ıÈÔÈ»Î»ÓÚÆäËû¹¤Î»ÉÏµÄÎïÆ·
+        // é˜²æ­¢åˆ é™¤ä»ç„¶ä½äºå…¶ä»–å·¥ä½ä¸Šçš„ç‰©å“
         for (const auto& entry : stations)
         {
             if (entry.second.itemId == heldItem)
@@ -862,14 +864,14 @@ namespace overcooked
             }
         }
 
-        // É¾³ıÎïÆ·
+        // åˆ é™¤ç‰©å“
         if (!itemManager.RemoveItem(heldItem))
         {
             result.actionReason = ActionDenialReason::kConsumeFailed;
             return result;
         }
 
-        // É¾³ı³É¹¦ºóÇå¿ÕÍæ¼ÒÊÖ³Ö²Û
+        // åˆ é™¤æˆåŠŸåæ¸…ç©ºç©å®¶æ‰‹æŒæ§½
         heldItem = kNoItem;
 
         result.success = true;
@@ -877,42 +879,42 @@ namespace overcooked
         return result;
     }
 
-    // ½«ÊÖ³ÖÊ³²Ä¼ÓÈë×°ÅÌÌ¨ÉÏµÄ²ÍÅÌ
+    // å°†æ‰‹æŒé£ŸæåŠ å…¥è£…ç›˜å°ä¸Šçš„é¤ç›˜
     ActionResult StationManager::AssembleDish(StationId id,ItemManager& itemManager,ItemId& heldItem)
     {
         ActionResult result;
 
         const StationState* station = GetStation(id);
 
-        // ¼ì²é¹¤Î»ÊÇ·ñ´æÔÚ
+        // æ£€æŸ¥å·¥ä½æ˜¯å¦å­˜åœ¨
         if (station == nullptr)
         {
             result.actionReason = ActionDenialReason::kInvalidStation;
             return result;
         }
 
-        // Ö»ÓĞ×°ÅÌÌ¨¿ÉÒÔÖ´ĞĞ×°ÅÌ²Ù×÷
+        // åªæœ‰è£…ç›˜å°å¯ä»¥æ‰§è¡Œè£…ç›˜æ“ä½œ
         if (station->kind != StationKind::kPlateStation)
         {
             result.actionReason = ActionDenialReason::kWrongItem;
             return result;
         }
 
-        // ×°ÅÌÌ¨ÉÏ±ØĞëÓĞ²ÍÅÌ
+        // è£…ç›˜å°ä¸Šå¿…é¡»æœ‰é¤ç›˜
         if (station->IsEmpty())
         {
             result.actionReason = ActionDenialReason::kStationEmpty;
             return result;
         }
 
-        // ¼ì²éÍæ¼ÒÊÖ³ÖÎïÆ·
+        // æ£€æŸ¥ç©å®¶æ‰‹æŒç‰©å“
         if (heldItem == kNoItem || !itemManager.HasItem(heldItem))
         {
             result.actionReason = ActionDenialReason::kInvalidItem;
             return result;
         }
 
-        // ¼ì²éÊÖ³ÖÎïÆ·ÊÇ·ñÈÔÎ»ÓÚÆäËû¹¤Î»
+        // æ£€æŸ¥æ‰‹æŒç‰©å“æ˜¯å¦ä»ä½äºå…¶ä»–å·¥ä½
         for (const auto& entry : stations)
         {
             if (entry.second.itemId == heldItem)
@@ -922,10 +924,10 @@ namespace overcooked
             }
         }
 
-        // µ÷ÓÃÎïÆ·¹ÜÀíÄ£¿éÖ´ĞĞ×°ÅÌ
+        // è°ƒç”¨ç‰©å“ç®¡ç†æ¨¡å—æ‰§è¡Œè£…ç›˜
         result = itemManager.AddIngredientToPlate(station->itemId,heldItem);
 
-        // Ö»ÓĞ×°ÅÌ³É¹¦²ÅÇå¿ÕÍæ¼ÒÊÖ³Ö²Û
+        // åªæœ‰è£…ç›˜æˆåŠŸæ‰æ¸…ç©ºç©å®¶æ‰‹æŒæ§½
         if (result.success)
         {
             heldItem = kNoItem;
@@ -934,7 +936,7 @@ namespace overcooked
         return result;
     }
 
-    // ¼ì²éÍæ¼ÒÊÖÖĞµÄ²ËÆ·ÊÇ·ñÂú×ã³ö²ÍÌõ¼ş
+    // æ£€æŸ¥ç©å®¶æ‰‹ä¸­çš„èœå“æ˜¯å¦æ»¡è¶³å‡ºé¤æ¡ä»¶
     ActionResult StationManager::CheckServingDish(
         StationId id,
         const ItemManager& itemManager,
@@ -945,7 +947,7 @@ namespace overcooked
 
         const StationState* station = GetStation(id);
 
-        // ¼ì²é¹¤Î»ÊÇ·ñ´æÔÚ
+        // æ£€æŸ¥å·¥ä½æ˜¯å¦å­˜åœ¨
         if (station == nullptr)
         {
             result.actionReason =
@@ -953,7 +955,7 @@ namespace overcooked
             return result;
         }
 
-        // Ö»ÓĞ³ö²Í¿Ú¿ÉÒÔÖ´ĞĞ³ö²Í¼ì²é
+        // åªæœ‰å‡ºé¤å£å¯ä»¥æ‰§è¡Œå‡ºé¤æ£€æŸ¥
         if (station->kind != StationKind::kServingBin)
         {
             result.actionReason =
@@ -961,7 +963,7 @@ namespace overcooked
             return result;
         }
 
-        // ¼ì²éÍæ¼ÒÊÖ³ÖÎïÆ·
+        // æ£€æŸ¥ç©å®¶æ‰‹æŒç‰©å“
         const ItemState* item =
             itemManager.GetItem(heldItem);
 
@@ -972,7 +974,7 @@ namespace overcooked
             return result;
         }
 
-        // ±ØĞëÊÖ³Ö²ÍÅÌ²ÅÄÜ³ö²Í
+        // å¿…é¡»æ‰‹æŒé¤ç›˜æ‰èƒ½å‡ºé¤
         if (item->kind != ItemKind::Plate)
         {
             result.actionReason =
@@ -980,7 +982,7 @@ namespace overcooked
             return result;
         }
 
-        // ·ÀÖ¹Ìá½»ÈÔÎ»ÓÚÆäËû¹¤Î»ÉÏµÄ²ÍÅÌ
+        // é˜²æ­¢æäº¤ä»ä½äºå…¶ä»–å·¥ä½ä¸Šçš„é¤ç›˜
         for (const auto& entry : stations)
         {
             if (entry.second.itemId == heldItem)
@@ -991,10 +993,10 @@ namespace overcooked
             }
         }
 
-        // µ÷ÓÃ²ËÆ×Ä£¿éÅĞ¶Ï²ËÆ·
+        // è°ƒç”¨èœè°±æ¨¡å—åˆ¤æ–­èœå“
         DishInfo currentDish = EvaluateDish(itemManager, heldItem);
 
-        // ¼ì²é²ËÆ·ÊÇ·ñÉÕ½¹
+        // æ£€æŸ¥èœå“æ˜¯å¦çƒ§ç„¦
         if (currentDish.burnt)
         {
             result.actionReason =
@@ -1002,7 +1004,7 @@ namespace overcooked
             return result;
         }
 
-        // ¼ì²é²ËÆ·ÊÇ·ñÍêÕû
+        // æ£€æŸ¥èœå“æ˜¯å¦å®Œæ•´
         if (!currentDish.completed ||
             currentDish.recipeId == kNoRecipe)
         {
@@ -1011,7 +1013,7 @@ namespace overcooked
             return result;
         }
 
-        // ¼ì²éÍ¨¹ı£¬·µ»Ø²ËÆ·ĞÅÏ¢
+        // æ£€æŸ¥é€šè¿‡ï¼Œè¿”å›èœå“ä¿¡æ¯
         dish = currentDish;
 
         result.success = true;
