@@ -4,6 +4,7 @@
 
 #include "Ids.h"  // A 提供 RecipeId、LevelId、MapId。
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace overcooked {
@@ -12,7 +13,15 @@ struct OrderSpawn {
     RecipeId recipeId{};  // 对应 B 菜谱目录中的一道菜，同一道菜可以多次出单。
     double spawnAtSeconds = 0.0;  // 从开局算起的秒数。
     double lifetimeSeconds = 0.0;  // 有效期须为正。
-    int points = 0;
+    int points = 0;  // 成功交付这一张订单的分值，可以是 0。
+
+    OrderSpawn() = default;
+    OrderSpawn(RecipeId recipe, double at, double lifetime, int reward)
+        : recipeId(recipe), spawnAtSeconds(at), lifetimeSeconds(lifetime), points(reward) {}
+
+    // 同时出单允许相等，生成时刻必须早于关卡结束。
+    bool validTime(double previous, double duration) const;
+    double deadline() const { return spawnAtSeconds + lifetimeSeconds; }
 };
 
 struct LevelConfig {
@@ -20,9 +29,18 @@ struct LevelConfig {
     MapId mapId{};  // 开局时 A 按此编号加载厨房布局。
     std::string displayName;  // UTF-8 选关名称。
     double durationSeconds = 0.0;  // 有限正数。
-    int targetScore = 0;
+    int targetScore = 0;  // 结算时分数达到这条线就通过。
     // 生成时刻位于 [0, durationSeconds) 内，按时间排序，同刻保留表中次序。
     std::vector<OrderSpawn> schedule;
+
+    LevelConfig() = default;
+    LevelConfig(LevelId id, MapId map, std::string name, double duration, int target,
+                std::vector<OrderSpawn> orders)
+        : levelId(id), mapId(map), displayName(std::move(name)), durationSeconds(duration),
+          targetScore(target), schedule(std::move(orders)) {}
 };
+
+const std::vector<LevelConfig>& DefaultLevels();
+bool IsValidLevel(const LevelConfig& level);
 
 }  // namespace overcooked
