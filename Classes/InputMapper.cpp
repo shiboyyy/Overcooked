@@ -1,4 +1,4 @@
-﻿// =============================================================================
+// =============================================================================
 // InputMapper.cpp  —— 按键翻译官的实现
 // 负责人：A
 // =============================================================================
@@ -29,17 +29,19 @@ KeyBindings GetKeyBindings(PlayerId player) {
 // 键盘事件
 // -----------------------------------------------------------------------------
 void InputMapper::OnKeyPressed(cocos2d::EventKeyboard::KeyCode code) {
-    // 记录"正按着"
-    pressed_.insert(code);
-
-    // 记录"刚按下"。只有第一次按下时才是新的。
-    // 系统会自动把"按住不放"重复发事件，用 set 天然去重。
-    justPressed_.insert(code);
+    // set 插入新键时，返回值的 second 为 true。按住不放时的重复事件直接跳过。
+    const bool firstPress = pressed_.insert(code).second;
+    if (!firstPress) {
+        return;
+    }
+    if (code == GetKeyBindings(1).interact || code == GetKeyBindings(2).interact) {
+        justPressed_.insert(code);
+    }
 }
 
 void InputMapper::OnKeyReleased(cocos2d::EventKeyboard::KeyCode code) {
+    // 松开键只停止持续输入。刚才按下的空格仍留在 justPressed_，等下一帧读取。
     pressed_.erase(code);
-    justPressed_.erase(code);  // 松手就不再算"刚按下"
 }
 
 void InputMapper::Reset() {
@@ -56,34 +58,18 @@ PlayerCommand InputMapper::ConsumeCommand(PlayerId player, std::uint32_t sequenc
     command.sequence = sequence;
     command.move = PeekMoveDirection(player);
 
-    // 交互：只有"刚按下"的那一帧算一次，读完立刻清掉标记
-    const KeyBindings bindings = GetKeyBindings(player);
-    if (justPressed_.find(bindings.interact) != justPressed_.end()) {
-        command.interactPressed = true;
-        justPressed_.erase(bindings.interact);  // 一次按键 = 一次动作
-    }
+    // erase 返回删除的个数。删到 1 个表示有一次待处理的交互，下一帧就读不到了。
+    const auto interactKey = GetKeyBindings(player).interact;
+    command.interactPressed = justPressed_.erase(interactKey) == 1;
     return command;
 }
 
 MoveDir InputMapper::PeekMoveDirection(PlayerId player) const {
     const KeyBindings bindings = GetKeyBindings(player);
 
-    int axisX = 0;
-    int axisY = 0;
-    if (IsPressed(bindings.left)) {
-        --axisX;
-    }
-    if (IsPressed(bindings.right)) {
-        ++axisX;
-    }
-    if (IsPressed(bindings.down)) {
-        --axisY;
-    }
-    if (IsPressed(bindings.up)) {
-        ++axisY;
-    }
-
-    // 同时按下左右（或上下）时互相抵消，结果为 0，角色停住不动
+    // 两个相反方向同时按下时，1 - 1 抵消为 0。
+    const int axisX = IsPressed(bindings.right) - IsPressed(bindings.left);
+    const int axisY = IsPressed(bindings.up) - IsPressed(bindings.down);
     return MoveDirFromAxis(axisX, axisY);
 }
 

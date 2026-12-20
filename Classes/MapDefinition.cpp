@@ -12,10 +12,17 @@
 //
 // 【图例】
 //     #  墙            .  地板（能走）
-//     C  取料点        B  砧板（切配）
-//     S  炉灶（加热）  P  装盘台
-//     V  出餐口        X  垃圾桶（清理/丢弃）
+//     B  砧板（切配）  S  炉灶（加热）
+//     P  装盘台        V  出餐口
+//     X  垃圾桶（清理/丢弃）
 //     1  玩家 1 出生点 2  玩家 2 出生点
+//
+//  取料点（都是 kCrate 类型，靠字符区分出什么食材）：
+//     c  面包胚  g  生菜  t  番茄  m  肉饼
+//     C  取料点，但没配食材（保留给临时测试用；正式地图不该出现）
+//
+//   为什么不给每种食材造一个工位类型：四种取料点的行为完全一样，
+//   只是出的食材不同，用同一个 kCrate + 一个食材字段就够了。
 //
 // 【注意】每一行的字符数必须完全一致（都是 cols 个），
 //         否则这张图会错位。改动的时候数一数。
@@ -36,11 +43,11 @@ namespace {
 const char* const kMapTest01Lines[] = {
     "################",
     "#..............#",
-    "#..C..B..S..P..#",
+    "#..c..g..t..m..#",
     "#..............#",
-    "#..1...........#",
+    "#..B..S..P..V..#",
     "#..............#",
-    "#..V..X........#",
+    "#..1........X..#",
     "#..............#",
     "################",
 };
@@ -54,12 +61,12 @@ const int kMapTest01LineCount = 9;
 const char* const kMapTest02Lines[] = {
     "################",
     "#..............#",
-    "#.C.B......V.X.#",
+    "#.c..g..t..m...#",
+    "#..B........P..#",
     "#..............#",
-    "#....S....P....#",
-    "#..............#",
+    "#..S........V..#",
     "#....1....2....#",
-    "#..............#",
+    "#.......X......#",
     "################",
 };
 const int kMapTest02LineCount = 9;
@@ -124,6 +131,7 @@ MapDefinition BuildFromAscii(MapId id,
             const char ch = lines[row][col];
 
             StationKind kind = StationKind::kNone;
+            IngredientKind ingredient = IngredientKind::None;
 
             switch (ch) {
                 case '#':
@@ -137,7 +145,12 @@ MapDefinition BuildFromAscii(MapId id,
                 case '2':
                     map.spawnPoints.push_back(GridPos(col, row));
                     continue;
+                // 取料点：四个字符共用 kCrate 类型，靠 providesIngredient 区分食材
                 case 'C': kind = StationKind::kCrate;        break;
+                case 'c': kind = StationKind::kCrate;        ingredient = IngredientKind::Bun;     break;
+                case 'g': kind = StationKind::kCrate;        ingredient = IngredientKind::Lettuce; break;
+                case 't': kind = StationKind::kCrate;        ingredient = IngredientKind::Tomato;  break;
+                case 'm': kind = StationKind::kCrate;        ingredient = IngredientKind::Patty;   break;
                 case 'B': kind = StationKind::kCuttingBoard; break;
                 case 'S': kind = StationKind::kStove;        break;
                 case 'P': kind = StationKind::kPlateStation; break;
@@ -150,6 +163,7 @@ MapDefinition BuildFromAscii(MapId id,
             placement.id = nextStationId;
             placement.kind = kind;
             placement.cell = GridPos(col, row);
+            placement.providesIngredient = ingredient;
             map.stations.push_back(placement);
 
             ++nextStationId;

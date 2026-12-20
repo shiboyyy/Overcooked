@@ -8,9 +8,14 @@
 
 namespace cocos2d {
 class Node;
+class Scene;
 }
 
 namespace overcooked {
+
+enum class IngredientKind;
+constexpr float kSidebarWidth = 238.0f;  // 场景和订单栏共用同一宽度。
+const char* IngredientName(IngredientKind ingredient);
 
 class GameSession;
 struct GameSnapshot;
@@ -46,5 +51,7 @@ public:
     // 场景销毁前解除监听，可重复调用。
     virtual void detachHud() = 0;
 };
+
+cocos2d::Scene* CreateMainMenuScene();
 
 }  // namespace overcooked

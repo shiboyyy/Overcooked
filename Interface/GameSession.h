@@ -2,8 +2,12 @@
 
 #pragma once
 
+#include "Ids.h"
+#include <memory>
+
 namespace overcooked {
 
+class PlayerManager;
 struct PlayerCommand;  // A 在 PlayerTypes.h 定义玩家指令。
 struct LevelConfig;
 struct CommandOutcome;
@@ -20,7 +24,12 @@ public:
 
     // 每帧先计时再交互。运行中统一推进移动、加工和订单，最多到关卡结束。
     // 忽略非正或非有限的帧时长。
-    virtual void advance(double elapsedSeconds) = 0;
+    virtual void advance(double deltaSeconds) = 0;
+
+    // 每帧先设置移动，再调用 advance。传入空指令停步，忽略不存在的玩家号。
+    virtual void setMovement(const PlayerCommand& command) = 0;
+    // 借用本局的玩家管理器，重开或离开关卡后需重新获取。
+    virtual const PlayerManager& playerManager() const = 0;
 
     // A 每次交互提交一条指令，C 按提交顺序处理。拿放时一起更新手持槽和工位。
     // 出餐顺序：A 查距离和持盘 → B 判菜 → C 匹配订单 → B 清盘成功 → C 完成订单并加分。空盘留手。
@@ -42,5 +51,7 @@ public:
     // 仅在 Finished 时写入结果并返回 true，否则保留 out。
     virtual bool tryGetResult(RoundResult& out) const = 0;
 };
+
+std::unique_ptr<GameSession> CreateGameSession();
 
 }  // namespace overcooked

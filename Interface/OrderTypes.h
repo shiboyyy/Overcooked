@@ -17,6 +17,19 @@ struct OrderInfo {
     double remainingSeconds = 0.0;  // 过期归零，完成时冻结。
     int points = 0;
     OrderStatus status = OrderStatus::Active;
+
+    // 已交付的剩余时间固定，过期单也不能被后续更新重新激活。
+    void updateRemaining(double seconds) {
+        if (status != OrderStatus::Active) {
+            return;
+        }
+        if (seconds > 0.0) {
+            remainingSeconds = seconds;
+            return;
+        }
+        remainingSeconds = 0.0;
+        status = OrderStatus::Expired;
+    }
 };
 
 struct CommandOutcome {
@@ -24,6 +37,24 @@ struct CommandOutcome {
     bool completedOrder = false;  // 零分订单也能完成。
     OrderId completedOrderId{};  // completedOrder 为 true 时有效。
     int scoreDelta = 0;
+
+    static CommandOutcome success() {
+        CommandOutcome result;
+        result.action.success = true;
+        return result;
+    }
+
+    static CommandOutcome denied(ActionDenialReason reason) {
+        CommandOutcome result;
+        result.action.actionReason = reason;
+        return result;
+    }
+
+    static CommandOutcome denied(PlayerDenialReason reason) {
+        CommandOutcome result;
+        result.action.playerReason = reason;
+        return result;
+    }
 };
 
 }  // namespace overcooked
