@@ -113,7 +113,8 @@ int main()
     // T01 检查菜谱总数
     const vector<RecipeDef>& recipes = GetAllRecipes();
 
-    Check(recipes.size() == 4,
+    // 新增了芝士汉堡、烤面包汉堡、豪华烤堡三道菜，共 7 道
+    Check(recipes.size() == 7,
         "T01 Recipe count");
 
     // T02 查询基础汉堡

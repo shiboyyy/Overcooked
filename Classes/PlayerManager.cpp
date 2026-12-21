@@ -41,6 +41,7 @@ bool PlayerManager::ResetPlayers(const MapDefinition* map, int playerCount) {
     }
 
     map_ = map;
+    elapsedSeconds_ = 0.0;
     players_.clear();
 
     for (int i = 0; i < playerCount; ++i) {
@@ -137,14 +138,14 @@ void PlayerManager::MoveOne(PlayerState& state, MoveDir dir, float dtSeconds) {
     if (dirX != 0.0f) {
         const float nextX = state.position.x + dirX * step;
         const GridPos cellX = map_->CellFromPixel(nextX, state.position.y);
-        if (map_->IsWalkable(cellX.col, cellX.row)) {
+        if (IsCellWalkable(cellX.col, cellX.row)) {
             state.position.x = nextX;
         }
     }
     if (dirY != 0.0f) {
         const float nextY = state.position.y + dirY * step;
         const GridPos cellY = map_->CellFromPixel(state.position.x, nextY);
-        if (map_->IsWalkable(cellY.col, cellY.row)) {
+        if (IsCellWalkable(cellY.col, cellY.row)) {
             state.position.y = nextY;
         }
     }
@@ -177,7 +178,8 @@ void PlayerManager::RefreshTarget(PlayerState& state) {
     // 先看"正面那一格"（朝向决定），这是玩家最直观的预期
     const GridPos offset = FacingOffset(state.facing);
     const GridPos front(state.cell.col + offset.col, state.cell.row + offset.row);
-    const StationPlacement* station = map_->FindStationAt(front);
+    // 会移动的工位按当前时间所在的那一格来找
+    const StationPlacement* station = map_->FindStationAt(front, elapsedSeconds_);
 
     // 正面没有，再看另外三面。
     // 为什么允许四邻都算？因为严格限定"必须正对"的话，玩家要绕来绕去，
@@ -192,7 +194,7 @@ void PlayerManager::RefreshTarget(PlayerState& state) {
         for (int i = 0; i < 4; ++i) {
             const GridPos cell(state.cell.col + neighbors[i].col,
                                state.cell.row + neighbors[i].row);
-            station = map_->FindStationAt(cell);
+            station = map_->FindStationAt(cell, elapsedSeconds_);
             if (station != nullptr) {
                 break;
             }
@@ -271,9 +273,11 @@ bool PlayerManager::IsInRange(PlayerId player, StationId station) const {
         return false;
     }
 
-    // 上下左右各差一格（曼哈顿距离为 1）才算够得着
-    const int deltaCol = placement->cell.col - state->cell.col;
-    const int deltaRow = placement->cell.row - state->cell.row;
+    // 上下左右各差一格（曼哈顿距离为 1）才算够得着。
+    // 动态工位按它此刻所在的格子算，而不是地图上记录的初始格。
+    const GridPos current = placement->CellAt(elapsedSeconds_);
+    const int deltaCol = current.col - state->cell.col;
+    const int deltaRow = current.row - state->cell.row;
     const int distance = std::abs(deltaCol) + std::abs(deltaRow);
     return distance == 1;
 }
@@ -301,6 +305,17 @@ PlayerDenialReason PlayerManager::CanInteractWith(PlayerId player, StationId sta
 // -----------------------------------------------------------------------------
 // 八、内部工具
 // -----------------------------------------------------------------------------
+bool PlayerManager::IsCellWalkable(int col, int row) const {
+    if (map_ == nullptr) {
+        return false;
+    }
+    if (!map_->IsWalkable(col, row)) {
+        return false;
+    }
+    // 动态工位：这一格现在有没有被它占着
+    return map_->FindStationAt(GridPos(col, row), elapsedSeconds_) == nullptr;
+}
+
 PlayerState* PlayerManager::FindState(PlayerId player) {
     for (std::size_t i = 0; i < players_.size(); ++i) {
         if (players_[i].player == player) {

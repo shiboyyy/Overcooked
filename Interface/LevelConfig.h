@@ -1,4 +1,4 @@
-// 定义订单生成安排 OrderSpawn 和关卡配置 LevelConfig。
+﻿// 定义订单生成安排 OrderSpawn 和关卡配置 LevelConfig。
 
 #pragma once
 
@@ -32,12 +32,13 @@ struct LevelConfig {
     int targetScore = 0;  // 结算时分数达到这条线就通过。
     // 生成时刻位于 [0, durationSeconds) 内，按时间排序，同刻保留表中次序。
     std::vector<OrderSpawn> schedule;
+    int playerCount = 1;  // 本关玩家数：1 单人，2 同屏双人或联机
 
     LevelConfig() = default;
     LevelConfig(LevelId id, MapId map, std::string name, double duration, int target,
-                std::vector<OrderSpawn> orders)
+                std::vector<OrderSpawn> orders, int players = 1)
         : levelId(id), mapId(map), displayName(std::move(name)), durationSeconds(duration),
-          targetScore(target), schedule(std::move(orders)) {}
+          targetScore(target), schedule(std::move(orders)), playerCount(players) {}
 };
 
 const std::vector<LevelConfig>& DefaultLevels();

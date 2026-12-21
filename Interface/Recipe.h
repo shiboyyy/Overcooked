@@ -41,11 +41,15 @@ namespace overcooked {
         bool requiresPlate = true;
     };
 
-    // 菜谱编号（暂定）
+    // 菜谱编号
     constexpr RecipeId kBasicBurger = 1;
     constexpr RecipeId kLettuceBurger = 2;
     constexpr RecipeId kTomatoBurger = 3;
     constexpr RecipeId kDeluxeBurger = 4;
+    // 新增：用到芝士（直接装盘）和烤箱（面包胚烤香）的菜谱
+    constexpr RecipeId kCheeseBurger = 5;
+    constexpr RecipeId kToastedBurger = 6;
+    constexpr RecipeId kToastedDeluxe = 7;
 
     // 获取全部菜谱
     const std::vector<RecipeDef>& GetAllRecipes();

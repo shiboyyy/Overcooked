@@ -1,4 +1,4 @@
-
+﻿
 #/****************************************************************************
 # Copyright (c) 2013-2014 cocos2d-x.org
 # Copyright (c) 2015-2017 Chukong Technologies Inc.
@@ -183,6 +183,11 @@ endif()
 
 # 链接 Cocos2d-x 游戏引擎
 target_link_libraries(${APP_NAME} cocos2d)
+
+# 局域网联机用到 Winsock（ws2_32），只在 Windows 上需要
+if(WIN32)
+    target_link_libraries(${APP_NAME} ws2_32)
+endif()
 
 # 设置 MSVC 编译器使用 UTF-8 编码
 # 避免中文注释和中文字符串出现编码问题

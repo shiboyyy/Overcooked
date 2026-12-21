@@ -1,4 +1,4 @@
-// 定义订单状态 OrderStatus、订单数据 OrderInfo 和操作回执 CommandOutcome。
+﻿// 定义订单状态 OrderStatus、订单数据 OrderInfo 和操作回执 CommandOutcome。
 
 #pragma once
 
@@ -36,7 +36,11 @@ struct CommandOutcome {
     ActionResult action;  // A、B、C 共用的操作结果；普通拿放也会返回它。
     bool completedOrder = false;  // 零分订单也能完成。
     OrderId completedOrderId{};  // completedOrder 为 true 时有效。
-    int scoreDelta = 0;
+    int scoreDelta = 0;  // 本单得分 + 连击奖励（如果有）
+
+    // ---- 连续出餐奖励 ----
+    int comboCount = 0;  // 交付成功时是第几连（1 = 刚开头，没有奖励）
+    int comboBonus = 0;  // 这次额外拿到的连击奖励分数
 
     static CommandOutcome success() {
         CommandOutcome result;

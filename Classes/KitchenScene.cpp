@@ -1,4 +1,4 @@
-// 厨房画面与键盘输入。正式对局交给 GameSession 推进，createWithMap 供 A 单独预览地图。
+﻿// 厨房画面与键盘输入。正式对局交给 GameSession 推进，createWithMap 供 A 单独预览地图。
 #include "KitchenScene.h"
 #include "FoodPresentation.h"
 #include "GameSession.h"
@@ -28,22 +28,54 @@ cocos2d::Sprite* CreateFoodSprite(const char* path, float size) {
 cocos2d::Color4F StationColor(StationKind kind) {
     switch (kind) {
         case StationKind::kCrate:        return cocos2d::Color4F(0.95f, 0.75f, 0.30f, 1.0f);  // 橙黄：取料
-        case StationKind::kCuttingBoard: return cocos2d::Color4F(0.75f, 0.55f, 0.35f, 1.0f);  // 木色：砧板
-        case StationKind::kStove:        return cocos2d::Color4F(0.85f, 0.30f, 0.25f, 1.0f);  // 红：炉灶
+        case StationKind::kCuttingBoard: return cocos2d::Color4F(0.80f, 0.60f, 0.40f, 1.0f);  // 木色：砧板
+        case StationKind::kStove:        return cocos2d::Color4F(0.88f, 0.36f, 0.28f, 1.0f);  // 红：炉灶
+        case StationKind::kOven:         return cocos2d::Color4F(0.95f, 0.58f, 0.20f, 1.0f);  // 橙：烤箱
         case StationKind::kPlateStation: return cocos2d::Color4F(0.90f, 0.90f, 0.95f, 1.0f);  // 白：装盘台
-        case StationKind::kServingBin:   return cocos2d::Color4F(0.30f, 0.75f, 0.45f, 1.0f);  // 绿：出餐口
-        case StationKind::kTrash:        return cocos2d::Color4F(0.40f, 0.40f, 0.45f, 1.0f);  // 灰：垃圾桶
+        case StationKind::kServingBin:   return cocos2d::Color4F(0.30f, 0.78f, 0.48f, 1.0f);  // 绿：出餐口
+        case StationKind::kTrash:        return cocos2d::Color4F(0.45f, 0.45f, 0.52f, 1.0f);  // 灰：垃圾桶
+        case StationKind::kCounter:      return cocos2d::Color4F(0.72f, 0.66f, 0.58f, 1.0f);  // 米色：普通台面/小餐车
         case StationKind::kNone:         break;
     }
     return cocos2d::Color4F(1.0f, 0.0f, 1.0f, 1.0f);  // 洋红 = 没定义，一眼能看出错
 }
 
+// 工位图标（Resources/icons 下，来源 Twemoji，CC-BY 4.0）
+const char* StationIconPath(StationKind kind) {
+    switch (kind) {
+        case StationKind::kCrate:        return "icons/package.png";
+        case StationKind::kCuttingBoard: return "icons/knife.png";
+        case StationKind::kStove:        return "icons/cooking.png";
+        case StationKind::kOven:         return "icons/fire.png";
+        case StationKind::kPlateStation: return "icons/plate.png";
+        case StationKind::kServingBin:   return "icons/bell.png";
+        case StationKind::kTrash:        return "icons/trash.png";
+        case StationKind::kCounter:      return "icons/basket.png";
+        case StationKind::kNone:         break;
+    }
+    return "";
+}
+
 const cocos2d::Color4F kFloorColor(0.62f, 0.62f, 0.60f, 1.0f);
 const cocos2d::Color4F kWallColor(0.18f, 0.18f, 0.22f, 1.0f);
-const cocos2d::Color4F kActorColor(0.20f, 0.50f, 0.95f, 1.0f);
 const cocos2d::Color4F kHighlightColor(1.0f, 1.0f, 0.20f, 1.0f);
 
 const float kActorRadius = 20.0f;
+
+// 1 号玩家蓝色，2 号玩家橙色，一眼能分清谁是谁
+cocos2d::Color4F PlayerColor(PlayerId player) {
+    return player == 2 ? cocos2d::Color4F(0.95f, 0.55f, 0.15f, 1.0f)
+                       : cocos2d::Color4F(0.20f, 0.50f, 0.95f, 1.0f);
+}
+
+cocos2d::Color4F PlayerHighlightColor(PlayerId player) {
+    return player == 2 ? cocos2d::Color4F(0.40f, 1.0f, 0.45f, 1.0f)
+                       : cocos2d::Color4F(1.0f, 1.0f, 0.20f, 1.0f);
+}
+
+const char* PlayerIconPath(PlayerId player) {
+    return player == 2 ? "icons/chef2.png" : "icons/chef1.png";
+}
 
 const char* StationLabel(const StationPlacement& station) {
     if (station.IsCrate()) {
@@ -52,9 +84,11 @@ const char* StationLabel(const StationPlacement& station) {
     switch (station.kind) {
         case StationKind::kCuttingBoard: return "Chop";
         case StationKind::kStove: return "Stove";
+        case StationKind::kOven: return "Oven";
         case StationKind::kPlateStation: return "Plate";
         case StationKind::kServingBin: return "Serve";
         case StationKind::kTrash: return "Trash";
+        case StationKind::kCounter: return station.moves ? "Cart" : "Counter";
         default: return "";
     }
 }
@@ -71,6 +105,7 @@ cocos2d::Color4F ItemColor(const ItemState& item) {
         case IngredientKind::Lettuce: return cocos2d::Color4F(0.18f, 0.70f, 0.16f, 1.0f);
         case IngredientKind::Tomato: return cocos2d::Color4F(0.95f, 0.23f, 0.18f, 1.0f);
         case IngredientKind::Patty: return cocos2d::Color4F(0.55f, 0.24f, 0.15f, 1.0f);
+        case IngredientKind::Cheese: return cocos2d::Color4F(1.0f, 0.85f, 0.20f, 1.0f);
         case IngredientKind::None: return cocos2d::Color4F::GRAY;
     }
     return cocos2d::Color4F::GRAY;
@@ -82,15 +117,19 @@ cocos2d::Color4F ItemColor(const ItemState& item) {
 // 一、创建与初始化
 // -----------------------------------------------------------------------------
 KitchenScene* KitchenScene::createWithMap(MapId mapId) {
-    return createScene(mapId, nullptr, {});
+    return createScene(mapId, nullptr, {}, 0x3);
 }
 
-KitchenScene* KitchenScene::createForSession(GameSession& session, MapId mapId, FrameObserver observe) {
+KitchenScene* KitchenScene::createForSession(GameSession& session, MapId mapId, FrameObserver observe,
+                                             unsigned int localPlayerMask) {
     const auto* map = session.playerManager().GetMap();
-    return map && map->id == mapId ? createScene(mapId, &session, std::move(observe)) : nullptr;
+    return map && map->id == mapId
+        ? createScene(mapId, &session, std::move(observe), localPlayerMask)
+        : nullptr;
 }
 
-KitchenScene* KitchenScene::createScene(MapId mapId, GameSession* session, FrameObserver observe) {
+KitchenScene* KitchenScene::createScene(MapId mapId, GameSession* session, FrameObserver observe,
+                                        unsigned int localPlayerMask) {
     auto* scene = new (std::nothrow) KitchenScene();
     if (!scene) {
         return nullptr;
@@ -98,6 +137,7 @@ KitchenScene* KitchenScene::createScene(MapId mapId, GameSession* session, Frame
     scene->session_ = session;
     scene->mapId_ = mapId;
     scene->observe_ = std::move(observe);
+    scene->localPlayerMask_ = localPlayerMask;
     if (!scene->init()) {
         delete scene;
         return nullptr;
@@ -130,11 +170,15 @@ bool KitchenScene::init() {
     };
     groundNode_ = layer(0);
     stationNode_ = layer(1);
+    stationIcons_ = cocos2d::Node::create();
+    contentRoot_->addChild(stationIcons_, 2);
     itemsNode_ = layer(2);
     stationItems_ = cocos2d::Node::create();
     contentRoot_->addChild(stationItems_, 2);
     highlightNode_ = layer(3);
     actorNode_ = layer(4);
+    actorIcons_ = cocos2d::Node::create();
+    contentRoot_->addChild(actorIcons_, 5);
 
     if (!session_) {
         if (!players_.ResetPlayers(map_, 1)) {
@@ -149,7 +193,12 @@ bool KitchenScene::init() {
 
     FitToScreen();
     BuildGround();
-    BuildStations();
+    if (session_) {
+        RefreshStations(session_->snapshot());
+        RefreshItems(session_->snapshot());
+    } else {
+        BuildStations();
+    }
     RefreshPlayers(GetPlayers().Players());
     InstallKeyboard();
     scheduleUpdate();
@@ -166,8 +215,6 @@ void KitchenScene::onExit() {
 // 二、画地图
 // -----------------------------------------------------------------------------
 // 把整张地图缩放到刚好放进窗口，并居中。
-// 为什么要这样做：地图是 16x9 格 x 64 像素 = 1024x576，比默认窗口大，
-// 不缩放的话只能看见左上角一小块。
 void KitchenScene::FitToScreen() {
     const float mapWidth = map_->cols * kTileSize;
     const float mapHeight = map_->rows * kTileSize;
@@ -198,28 +245,75 @@ void KitchenScene::BuildGround() {
             const auto center = CellCenter(GridPos(col, row));
             const bool wall = map_->TileAt(col, row) == TileKind::kWall;
             groundNode_->drawSolidRect(center - half, center + half, wall ? kWallColor : kFloorColor);
+            // 地板画一层浅浅的格线，看起来更像瓷砖地面
+            if (!wall) {
+                groundNode_->drawRect(center - half, center + half,
+                                      cocos2d::Color4F(0.55f, 0.55f, 0.53f, 0.6f));
+            }
         }
     }
 }
 
+// 预览模式：工位不会动，画一次就行
 void KitchenScene::BuildStations() {
     const cocos2d::Vec2 half(kTileSize / 2 - 6, kTileSize / 2 - 6);
     for (const auto& station : map_->stations) {
         const auto center = CellCenter(station.cell);
         stationNode_->drawSolidRect(center - half, center + half, StationColor(station.kind));
-        const std::string label = session_ ? StationLabel(station) : std::to_string(station.id);
-        cocos2d::Label* idLabel = cocos2d::Label::createWithSystemFont(label, "Arial", 13);
-        idLabel->setPosition(center + cocos2d::Vec2(0, session_ ? 15.0f : 0.0f));
-        if (session_) {
-            idLabel->setTextColor(cocos2d::Color4B(25, 23, 30, 255));
-        }
+        cocos2d::Label* idLabel = cocos2d::Label::createWithSystemFont(
+            std::to_string(station.id), "Arial", 13);
+        idLabel->setPosition(center);
         stationNode_->addChild(idLabel);
-        if (session_ && station.ProvidesIngredient()) {
-            const auto visual = GetFoodVisual(station.providesIngredient);
-            if (auto* icon = CreateFoodSprite(visual.iconPath, 35.0f)) {
-                icon->setPosition(center + cocos2d::Vec2(0, -6.0f));
-                stationNode_->addChild(icon);
-            }
+    }
+}
+
+// 正式对局：按快照里的工位列表画。会移动的工位每帧位置可能变，
+// 用签名判断有没有变化，没变就不重画，避免每帧重建节点。
+void KitchenScene::RefreshStations(const GameSnapshot& state) {
+    std::string signature;
+    for (const auto& view : state.stations) {
+        signature += std::to_string(view.state.id) + "@" +
+                     std::to_string(view.cell.col) + "," + std::to_string(view.cell.row) + ";";
+    }
+    if (!stationSignature_.empty() && signature == stationSignature_) {
+        return;
+    }
+    stationSignature_ = signature;
+    stationNode_->clear();
+    stationIcons_->removeAllChildren();
+
+    const cocos2d::Vec2 half(kTileSize / 2 - 6, kTileSize / 2 - 6);
+    for (const auto& view : state.stations) {
+        const StationPlacement* placement = map_->FindStationById(view.state.id);
+        if (!placement) {
+            continue;
+        }
+        // 快照里的 cell 就是这一帧的位置（动态工位会变）；没填时退回地图初始格
+        GridPos cell = view.cell;
+        if (!map_->IsInside(cell.col, cell.row)) {
+            cell = placement->cell;
+        }
+        const auto center = CellCenter(cell);
+        const StationKind kind = view.state.kind;
+
+        stationNode_->drawSolidRect(center - half, center + half, StationColor(kind));
+
+        // 工位名字
+        cocos2d::Label* label = cocos2d::Label::createWithSystemFont(StationLabel(*placement), "Arial", 11);
+        label->setPosition(center + cocos2d::Vec2(0, 21.0f));
+        label->setTextColor(cocos2d::Color4B(25, 23, 30, 255));
+        stationNode_->addChild(label);
+
+        // 工位图标
+        const float iconSize = placement->IsCrate() ? 34.0f : 26.0f;
+        const auto iconCenter = placement->IsCrate() ? center + cocos2d::Vec2(0, -5.0f)
+                                                     : center + cocos2d::Vec2(0, -4.0f);
+        const char* iconPath = placement->IsCrate() && placement->ProvidesIngredient()
+            ? GetFoodVisual(placement->providesIngredient).iconPath
+            : StationIconPath(kind);
+        if (auto* icon = CreateFoodSprite(iconPath, iconSize)) {
+            icon->setPosition(iconCenter);
+            stationIcons_->addChild(icon);
         }
     }
 }
@@ -241,7 +335,11 @@ void KitchenScene::RefreshItems(const GameSnapshot& state) {
         if (!placement || !item) {
             continue;
         }
-        const auto center = CellCenter(placement->cell) - Vec2(0, 1);
+        GridPos cell = view.cell;
+        if (!map_->IsInside(cell.col, cell.row)) {
+            cell = placement->cell;
+        }
+        const auto center = CellCenter(cell) - Vec2(0, 1);
         // 同一工位的食材状态变化时才换图，例如生肉煎熟或烧焦。
         const auto visual = GetFoodVisual(*item);
         const int tag = static_cast<int>(station.id);
@@ -261,7 +359,8 @@ void KitchenScene::RefreshItems(const GameSnapshot& state) {
             itemsNode_->drawSolidCircle(center, 9, 0, 18, ItemColor(*item));
             itemsNode_->drawCircle(center, 9, 0, 18, false, Color4F::BLACK);
         }
-        if (station.kind != StationKind::kStove && station.kind != StationKind::kCuttingBoard) {
+        if (station.kind != StationKind::kStove && station.kind != StationKind::kCuttingBoard &&
+            station.kind != StationKind::kOven) {
             continue;
         }
         const Vec2 left = center + Vec2(-22, -19);
@@ -285,11 +384,28 @@ void KitchenScene::RefreshPlayers(const std::vector<PlayerState>& players) {
     highlightNode_->clear();
     const cocos2d::Vec2 half(kTileSize / 2 - 2, kTileSize / 2 - 2);
     for (const auto& player : players) {
-        actorNode_->drawSolidCircle(player.position, kActorRadius, 0, 24, kActorColor);
+        const auto color = PlayerColor(player.player);
+        actorNode_->drawSolidCircle(player.position, kActorRadius, 0, 24, color);
         actorNode_->drawCircle(player.position, kActorRadius, 0, 24, false, cocos2d::Color4F::BLACK);
+
+        // 角色头像贴图（厨师 emoji），没有贴图时只剩色块也看得见
+        const int tag = static_cast<int>(player.player);
+        auto* icon = actorIcons_->getChildByTag(tag);
+        if (!icon) {
+            icon = CreateFoodSprite(PlayerIconPath(player.player), 30.0f);
+            if (icon) {
+                icon->setTag(tag);
+                actorIcons_->addChild(icon);
+            }
+        }
+        if (icon) {
+            icon->setPosition(player.position);
+            icon->setVisible(true);
+        }
+
         if (player.target.HasTarget()) {
             const auto center = CellCenter(player.target.cell);
-            highlightNode_->drawRect(center - half, center + half, kHighlightColor);
+            highlightNode_->drawRect(center - half, center + half, PlayerHighlightColor(player.player));
         }
     }
 }
@@ -355,13 +471,20 @@ void KitchenScene::SetPaused(bool paused) {
 // 五、每帧更新
 // -----------------------------------------------------------------------------
 void KitchenScene::update(float deltaSeconds) {
-    if (paused_ || map_ == nullptr) {
+    if (map_ == nullptr) {
+        return;
+    }
+    if (paused_) {
+        // 联机时暂停期间也要收发消息（主机要收到"继续"，客户端要收到新快照）
+        if (session_) {
+            session_->advance(0.0);
+        }
         return;
     }
 
-    const auto command = input_.ConsumeCommand(1, ++sequenceCounter_);
     if (!session_) {
         // 预览模式只测试移动和交互距离，不推进正式对局。
+        const auto command = input_.ConsumeCommand(1, ++sequenceCounter_);
         players_.Update(deltaSeconds, {command});
         if (command.interactPressed) {
             const auto target = players_.GetTarget(1);
@@ -373,20 +496,44 @@ void KitchenScene::update(float deltaSeconds) {
         return;
     }
 
-    // 先移动、计时，再按移动后的目标处理这次空格。
-    session_->setMovement(command);
+    // 收集这台电脑控制的玩家的命令：单人只有 1 号，同屏双人 1、2 号都有，
+    // 联机时只处理自己控制的那一个（localPlayerMask_ 决定）。
+    const std::size_t playerCount = GetPlayers().PlayerCount();
+    std::vector<PlayerCommand> localCommands;
+    for (std::size_t i = 0; i < playerCount; ++i) {
+        const PlayerId id = static_cast<PlayerId>(i + 1);
+        if ((localPlayerMask_ & (1u << (id - 1))) == 0) {
+            continue;
+        }
+        PlayerCommand command = input_.ConsumeCommand(id, ++sequenceCounter_);
+        session_->setMovement(command);
+        localCommands.push_back(command);
+    }
+
+    // 先移动、计时，再按移动后的目标处理这一帧按下的交互键。
     session_->advance(deltaSeconds);
     CommandOutcome outcome;
-    if (command.interactPressed) {
-        outcome = session_->submit(command);
+    bool hasOutcome = false;
+    for (const auto& command : localCommands) {
+        if (command.interactPressed) {
+            outcome = session_->submit(command);
+            hasOutcome = true;
+        }
+    }
+    // 联机客户端：主机回传的操作结果可能晚几帧到
+    CommandOutcome remoteOutcome;
+    if (session_->takePendingOutcome(remoteOutcome)) {
+        outcome = remoteOutcome;
+        hasOutcome = true;
     }
 
     // 角色、高亮、工位和订单栏共用这一帧的快照，画完再通知界面。
     const GameSnapshot state = session_->snapshot();
+    RefreshStations(state);
     RefreshItems(state);
     RefreshPlayers(state.players);
     if (observe_) {
-        observe_(deltaSeconds, state, command.interactPressed ? &outcome : nullptr);
+        observe_(deltaSeconds, state, hasOutcome ? &outcome : nullptr);
     }
 }
 

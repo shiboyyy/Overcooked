@@ -59,7 +59,9 @@ int main() {
             const auto visual = GetFoodVisual(*items.GetItem(id));
             checkIcon(visual.iconPath);
             const std::string name = visual.label;
-            if (part.ingredient == I::Bun) assert(name == "Bun");
+            if (part.ingredient == I::Bun) {
+                assert(name == (part.heatState == HeatState::Cooked ? "Toasted Bun" : "Bun"));
+            }
             if (part.ingredient == I::Patty) assert(name == "Cooked Patty");
             if (part.ingredient == I::Lettuce) assert(name == "Chopped Lettuce");
             if (part.ingredient == I::Tomato) assert(name == "Chopped Tomato");
@@ -97,6 +99,7 @@ int main() {
         assert(!ConsumeServedDish(items, held));
         std::cout << "PASS " << recipe.name << std::endl;
     }
-    assert(icons.size() == 13);
+    // 新增 6 个图标：cheese、toasted_bun、burnt_bun、cheese_burger、toasted_burger、toasted_deluxe
+    assert(icons.size() == 18);
     std::cout << "PASS 13 visual resources" << std::endl;
 }

@@ -6,7 +6,14 @@ namespace overcooked {
 FoodVisual GetFoodVisual(IngredientKind kind, CutState cut, HeatState heat) {
     switch (kind) {
     case IngredientKind::Bun:
+        // 面包胚在烤箱里烤过之后变成"烤面包"，烤过头变焦
+        if (heat == HeatState::Burnt)
+            return {"Burnt Bun", "food/burnt_bun.png"};
+        if (heat == HeatState::Cooked)
+            return {"Toasted Bun", "food/toasted_bun.png"};
         return {"Bun", "food/bun.png"};
+    case IngredientKind::Cheese:
+        return {"Cheese", "food/cheese.png"};
     case IngredientKind::Lettuce:
         if (cut == CutState::Chopped)
             return {"Chopped Lettuce", "food/chopped_lettuce.png"};
@@ -33,11 +40,14 @@ FoodVisual GetFoodVisual(const ItemState& item) {
 
 const char* GetBurgerIcon(RecipeId id) {
     switch (id) {
-    case kBasicBurger:   return "food/basic_burger.png";
-    case kLettuceBurger: return "food/lettuce_burger.png";
-    case kTomatoBurger:  return "food/tomato_burger.png";
-    case kDeluxeBurger:  return "food/deluxe_burger.png";
-    default:             return "";
+    case kBasicBurger:    return "food/basic_burger.png";
+    case kLettuceBurger:  return "food/lettuce_burger.png";
+    case kTomatoBurger:   return "food/tomato_burger.png";
+    case kDeluxeBurger:   return "food/deluxe_burger.png";
+    case kCheeseBurger:   return "food/cheese_burger.png";
+    case kToastedBurger:  return "food/toasted_burger.png";
+    case kToastedDeluxe:  return "food/toasted_deluxe.png";
+    default:              return "";
     }
 }
 

@@ -1,4 +1,4 @@
-// 声明 GameSession，供游戏线程顺序处理开局、操作、计时与结算。
+﻿// 声明 GameSession，供游戏线程顺序处理开局、操作、计时与结算。
 
 #pragma once
 
@@ -50,6 +50,9 @@ public:
 
     // 仅在 Finished 时写入结果并返回 true，否则保留 out。
     virtual bool tryGetResult(RoundResult& out) const = 0;
+
+    // 联机客户端用：取出主机最近一次回传的操作结果。本地对局没有，返回 false。
+    virtual bool takePendingOutcome(CommandOutcome& out) { (void)out; return false; }
 };
 
 std::unique_ptr<GameSession> CreateGameSession();

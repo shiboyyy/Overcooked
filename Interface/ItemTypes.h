@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 /**
  * 文件名称：ItemTypes.h
@@ -27,7 +27,8 @@ namespace overcooked {
         Bun,            // 面包胚
         Lettuce,        // 生菜
         Tomato,         // 番茄
-        Patty           // 肉饼
+        Patty,          // 肉饼
+        Cheese          // 芝士（新增：取出来就能装盘，不需要加工）
     };
 
     // 切配状态

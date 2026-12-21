@@ -101,6 +101,13 @@ private:
 
     // 更新炉灶加工状态
     void UpdateStove(StationState& station, float deltaTime, ItemManager& itemManager);
+
+    // 更新烤箱加工状态（面包胚烤香，烤过头变焦）
+    void UpdateOven(StationState& station, float deltaTime, ItemManager& itemManager);
+
+    // 烤箱烤香时间与烤焦时间，单位为秒
+    static const float kOvenTime;
+    static const float kOvenBurnTime;
 };
 
 } // namespace overcooked

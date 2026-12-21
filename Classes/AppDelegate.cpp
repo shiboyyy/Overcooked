@@ -1,4 +1,4 @@
-/****************************************************************************
+﻿/****************************************************************************
  Copyright (c) 2017-2018 Xiamen Yaji Software Co., Ltd.
  
  http://www.cocos2d-x.org
@@ -90,16 +90,10 @@ bool AppDelegate::applicationDidFinishLaunching() {
 
     // Set the design resolution
     glview->setDesignResolutionSize(designResolutionSize.width, designResolutionSize.height, ResolutionPolicy::SHOW_ALL);
-    // 按窗口高度选资源档位，宽高用同一个缩放比例。
-    const float height = glview->getFrameSize().height;
-    auto resources = designResolutionSize;
-    if (height > mediumResolutionSize.height) {
-        resources = largeResolutionSize;
-    } else if (height > designResolutionSize.height) {
-        resources = mediumResolutionSize;
-    }
-    director->setContentScaleFactor(MIN(resources.height / designResolutionSize.height,
-                                       resources.width / designResolutionSize.width));
+    // 固定 960x640 的设计分辨率，由 SHOW_ALL 按窗口大小等比缩放并居中。
+    // 不再按窗口高度改 contentScaleFactor：窗口最大化后那样会让画面整体放大、
+    // 超出窗口而被裁掉（标题跑到屏幕外面）。
+    director->setContentScaleFactor(1.0f);
 
     register_all_packages();
 

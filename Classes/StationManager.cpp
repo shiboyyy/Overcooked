@@ -17,6 +17,8 @@ namespace overcooked
     const float StationManager::kChopTime = 3.0f;
     const float StationManager::kCookTime = 5.0f;
     const float StationManager::kBurnTime = 10.0f;
+    const float StationManager::kOvenTime = 4.0f;
+    const float StationManager::kOvenBurnTime = 9.0f;
 
     // 根据地图初始化所有工位
     bool StationManager::Initialize(const MapDefinition& map)
@@ -144,11 +146,12 @@ namespace overcooked
             return result;
         }
 
-        // 检查食材类型是否合法
+        // 检查食材类型是否合法（新增芝士）
         if (ingredient != IngredientKind::Bun &&
             ingredient != IngredientKind::Lettuce &&
             ingredient != IngredientKind::Tomato &&
-            ingredient != IngredientKind::Patty)
+            ingredient != IngredientKind::Patty &&
+            ingredient != IngredientKind::Cheese)
         {
             result.actionReason =
                 ActionDenialReason::kWrongIngredient;
@@ -391,6 +394,24 @@ namespace overcooked
                 break;
             }
 
+            // 烤箱只允许放置面包胚
+            case StationKind::kOven:
+            {
+                if (item->kind != ItemKind::Ingredient)
+                {
+                    result.actionReason = ActionDenialReason::kWrongItem;
+                    return result;
+                }
+
+                if (item->ingredient != IngredientKind::Bun)
+                {
+                    result.actionReason = ActionDenialReason::kWrongIngredient;
+                    return result;
+                }
+
+                break;
+            }
+
             // 装盘台只允许直接放置餐盘
             case StationKind::kPlateStation:
             {
@@ -445,6 +466,25 @@ namespace overcooked
             }
         }
 
+        // 根据面包胚当前状态设置烤箱加工状态
+        if (station->kind == StationKind::kOven)
+        {
+            if (item->heatState == HeatState::Unheated)
+            {
+                station->processState = StationProcessState::Processing;
+            }
+            else if (item->heatState == HeatState::Cooked)
+            {
+                station->elapsedTime = kOvenTime;
+                station->processState = StationProcessState::Finished;
+            }
+            else if (item->heatState == HeatState::Burnt)
+            {
+                station->elapsedTime = kOvenBurnTime;
+                station->processState = StationProcessState::Burnt;
+            }
+        }
+
         // 清空玩家手持物品
         heldItem = kNoItem;
 
@@ -473,6 +513,7 @@ namespace overcooked
             case StationKind::kCuttingBoard:
             case StationKind::kStove:
             case StationKind::kPlateStation:
+            case StationKind::kOven:
                 break;
 
             default:
@@ -647,6 +688,23 @@ namespace overcooked
             }
         }
 
+        // 烤箱进度：烤香前按 kOvenTime 计算，烤香后按到烤焦的比例计算
+        else if (station->kind == StationKind::kOven)
+        {
+            if (station->processState == StationProcessState::Processing)
+            {
+                progress = station->elapsedTime / kOvenTime;
+            }
+            else if (station->processState == StationProcessState::Finished)
+            {
+                progress = (station->elapsedTime - kOvenTime) / (kOvenBurnTime - kOvenTime);
+            }
+            else if (station->processState == StationProcessState::Burnt)
+            {
+                progress = 1.0f;
+            }
+        }
+
         // 将进度限制在0~1之间
         if (progress < 0.0f)
         {
@@ -700,6 +758,10 @@ namespace overcooked
 
                 case StationKind::kStove:
                     UpdateStove(station, deltaTime, itemManager);
+                    break;
+
+                case StationKind::kOven:
+                    UpdateOven(station, deltaTime, itemManager);
                     break;
 
                 default:
@@ -820,6 +882,63 @@ namespace overcooked
 
             station.elapsedTime = kBurnTime;
 
+            station.processState = StationProcessState::Burnt;
+        }
+    }
+
+    // 更新烤箱加工状态：先烤香，再烤焦
+    void StationManager::UpdateOven(StationState& station, float deltaTime, ItemManager& itemManager)
+    {
+        // 只有正在烤或已经烤香的面包胚需要继续计时
+        if (station.processState != StationProcessState::Processing &&
+            station.processState != StationProcessState::Finished)
+        {
+            return;
+        }
+
+        const ItemState* item = itemManager.GetItem(station.itemId);
+
+        if (item == nullptr)
+        {
+            station.elapsedTime = 0.0f;
+            station.processState = StationProcessState::Idle;
+            return;
+        }
+
+        station.elapsedTime += deltaTime;
+
+        // 第一阶段：把生面包胚烤香
+        if (item->heatState == HeatState::Unheated && station.elapsedTime >= kOvenTime)
+        {
+            ActionResult result = itemManager.CookIngredient(station.itemId);
+
+            if (!result.success)
+            {
+                station.elapsedTime = 0.0f;
+                station.processState = StationProcessState::Idle;
+                return;
+            }
+
+            station.processState = StationProcessState::Finished;
+        }
+
+        item = itemManager.GetItem(station.itemId);
+
+        // 第二阶段：烤过头变焦
+        if (item != nullptr &&
+            item->heatState == HeatState::Cooked &&
+            station.elapsedTime >= kOvenBurnTime)
+        {
+            ActionResult result = itemManager.BurnIngredient(station.itemId);
+
+            if (!result.success)
+            {
+                station.elapsedTime = kOvenTime;
+                station.processState = StationProcessState::Finished;
+                return;
+            }
+
+            station.elapsedTime = kOvenBurnTime;
             station.processState = StationProcessState::Burnt;
         }
     }
