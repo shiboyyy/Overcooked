@@ -77,6 +77,7 @@ private:
     cocos2d::DrawNode* groundNode_ = nullptr;     // 地板 + 墙
     cocos2d::DrawNode* stationNode_ = nullptr;    // 工位
     cocos2d::DrawNode* highlightNode_ = nullptr;  // 目标高亮
+    cocos2d::Node* stationItems_ = nullptr;       // 工位上物品的贴图，由场景树持有
     cocos2d::DrawNode* itemsNode_ = nullptr;
     cocos2d::DrawNode* actorNode_ = nullptr;      // 角色
     cocos2d::Label* hintLabel_ = nullptr;         // 提示文字

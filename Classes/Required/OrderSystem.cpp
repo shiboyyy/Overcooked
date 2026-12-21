@@ -11,7 +11,7 @@ namespace {
 class ScheduledOrders final : public OrderSystem {
 public:
     void reset(const LevelConfig& level) override {
-        // 清盘时正在使用 orders_ 中某一行的引用，换表会使这个引用失效。
+        // 消费餐盘时正在使用 orders_ 中某一行的引用，换表会使这个引用失效。
         if (clearingPlate_) {
             return;
         }
@@ -55,7 +55,7 @@ public:
                 failure = ActionDenialReason::kOrderExpired;
                 continue;  // 后面可能还有同菜的有效单。
             }
-            // 只尝试这一单。即使清盘失败，也不能拿同一只盘继续试下一单。
+            // 只尝试这一单。即使消费餐盘失败，也不能拿同一只盘继续试下一单。
             return completeOrder(order, consumePlate);
         }
         return CommandOutcome::denied(failure);
@@ -74,7 +74,7 @@ private:
             return CommandOutcome::denied(ActionDenialReason::kConsumeFailed);
         }
 
-        // 清盘尚未返回时，另一条交付指令不能再次使用这一单。
+        // 消费餐盘尚未返回时，另一条交付指令不能再次使用这一单。
         DeliveryGuard guard(clearingPlate_);
         if (!consumePlate()) {
             return CommandOutcome::denied(ActionDenialReason::kConsumeFailed);
@@ -110,7 +110,7 @@ private:
     std::vector<OrderSpawn> schedule_;
     std::vector<OrderInfo> orders_;
     double elapsed_ = 0.0;  // 本局累计秒数，用来和出单时刻、截止时刻比较。
-    bool clearingPlate_ = false;  // 清盘期间只允许读取订单。
+    bool clearingPlate_ = false;  // 消费餐盘期间只允许读取订单。
 };
 
 }  // namespace

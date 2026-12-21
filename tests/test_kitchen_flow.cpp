@@ -136,23 +136,44 @@ static void testBurnt(GameSession& game) {
     assert(use(game).action.success && game.snapshot().items.empty());
 }
 
+static void testWrongOrder(GameSession& game) {
+    auto level = DefaultLevels().front();
+    level.schedule = {{kLettuceBurger, 0, 130, 25}};
+    level.targetScore = 25;
+    assert(game.startLevel(level));
+
+    aim(game, StationKind::kPlateStation);
+    assert(use(game).action.success);
+    const ItemId plate = game.snapshot().players.front().heldItem;
+    assert(use(game).action.success);
+    fillPlate(game, *GetRecipe(kBasicBurger));
+    aim(game, StationKind::kServingBin);
+    assert(use(game).action.actionReason == ActionDenialReason::kWrongOrder);
+    const auto state = game.snapshot();
+    assert(state.players.front().heldItem == plate);
+    assert(state.plates.size() == 1 && state.plates.front().contents.ingredients.size() == 2);
+    assert(state.score == 0 && state.orders.front().status == OrderStatus::Active);
+}
+
 int main() {
     auto game = CreateGameSession();
     testBurnt(*game);
+    testWrongOrder(*game);
     for (const auto& level : DefaultLevels()) {
         std::cout << level.displayName << std::endl;
         assert(game->startLevel(level));
         int points = 0;
         OrderId id = 0;
-        ItemId plate = kNoItem;
+        ItemId previousPlate = kNoItem;
         for (const auto& row : level.schedule) {
             const double now = level.durationSeconds - game->snapshot().remainingSeconds;
             if (row.spawnAtSeconds > now) game->advance(row.spawnAtSeconds - now);
-            if (plate == kNoItem) {
-                aim(*game, StationKind::kPlateStation);
-                assert(use(*game).action.success);
-            }
+            assert(game->snapshot().players.front().IsHandEmpty());
             aim(*game, StationKind::kPlateStation);
+            assert(use(*game).action.success);
+            const auto plate = game->snapshot().players.front().heldItem;
+            assert(plate != kNoItem && plate != previousPlate);
+            previousPlate = plate;
             assert(use(*game).action.success);
             auto* recipe = GetRecipe(row.recipeId);
             assert(recipe);
@@ -169,10 +190,10 @@ int main() {
             assert(!use(*game,true).action.success);
             auto state = game->snapshot();
             assert(state.score == points);
-            assert(state.items.size() == 1 && state.plates.size() == 1);
-            if (plate == kNoItem) plate = state.players.front().heldItem;
-            assert(plate != kNoItem && state.players.front().heldItem == plate);
-            assert(state.plates.front().plateId == plate && state.plates.front().contents.ingredients.empty());
+            assert(state.players.front().IsHandEmpty());
+            assert(state.items.empty() && state.plates.empty());
+            assert(use(*game).action.playerReason == PlayerDenialReason::kHandEmpty);
+            assert(game->snapshot().score == points);
         }
         game->advance(level.durationSeconds);
         RoundResult result;

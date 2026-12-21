@@ -1,6 +1,7 @@
 // 顺着 CreateMainMenuScene → mainMenu → showLevelSelect → startKitchen 阅读。
 // 游戏规则由 GameSession 判断，这里负责显示快照和把按钮点击转成请求。
 #include "GameUi.h"
+#include "FoodPresentation.h"
 #include "GameSession.h"
 #include "GameSnapshot.h"
 #include "KitchenScene.h"
@@ -16,14 +17,7 @@
 namespace overcooked {
 
 const char* IngredientName(IngredientKind ingredient) {
-    switch (ingredient) {
-        case IngredientKind::Bun: return "Bun";
-        case IngredientKind::Lettuce: return "Lettuce";
-        case IngredientKind::Tomato: return "Tomato";
-        case IngredientKind::Patty: return "Patty";
-        case IngredientKind::None: return "";
-    }
-    return "";
+    return GetFoodVisual(ingredient).label;
 }
 
 namespace {
@@ -70,17 +64,6 @@ std::string Seconds(double seconds) {
     return text.str();
 }
 
-std::string FoodName(IngredientKind kind, CutState cut, HeatState heat) {
-    const char* name = IngredientName(kind);
-    if (heat == HeatState::Burnt) {
-        return std::string("burnt ") + name;
-    }
-    if (heat == HeatState::Cooked) {
-        return std::string("cooked ") + name;
-    }
-    return cut == CutState::Chopped ? std::string("chopped ") + name : name;
-}
-
 std::string Feedback(const CommandOutcome& outcome) {
     if (outcome.completedOrder) {
         return "Order delivered. +" + std::to_string(outcome.scoreDelta) + " points";
@@ -108,7 +91,7 @@ std::string Feedback(const CommandOutcome& outcome) {
         case ActionDenialReason::kDishIncomplete: return "That plate does not make a complete dish.";
         case ActionDenialReason::kWrongOrder: return "No current order asks for that dish.";
         case ActionDenialReason::kOrderExpired: return "That order has expired.";
-        case ActionDenialReason::kConsumeFailed: return "The plate could not be cleared. Try again.";
+        case ActionDenialReason::kConsumeFailed: return "Could not serve the plate. Try again.";
         case ActionDenialReason::kItemLimitReached: return "Item limit reached.";
         case ActionDenialReason::kGameNotRunning: return "The round is over.";
     }
@@ -121,7 +104,7 @@ std::string ItemText(const GameSnapshot& state, ItemId id) {
         return "empty";
     }
     if (item->kind == ItemKind::Ingredient) {
-        return FoodName(item->ingredient, item->cutState, item->heatState);
+        return GetFoodVisual(*item).label;
     }
     // 玩家拿着的是盘子。按盘号找到内容，再把食材编号翻译成人能读懂的名称。
     for (const auto& plate : state.plates) {
@@ -137,8 +120,7 @@ std::string ItemText(const GameSnapshot& state, ItemId id) {
             if (!ingredient || ingredient->kind != ItemKind::Ingredient) {
                 return "Plate (contents unavailable)";
             }
-            // B 只允许已加工好的材料入盘。用短名称给豪华汉堡的四种材料留出空间。
-            text += std::string("  |  ") + IngredientName(ingredient->ingredient);
+            text += std::string("  |  ") + GetFoodVisual(*ingredient).label;
         }
         return text;
     }
@@ -151,43 +133,100 @@ void SetText(Label& label, const std::string& text) {
     }
 }
 
+void AddFoodIcon(Node& parent, const char* path, float size, float x, float y) {
+    if (!path || !*path || !FileUtils::getInstance()->isFileExist(path)) {
+        return;
+    }
+    if (auto* icon = Sprite::create(path)) {
+        const auto bounds = icon->getContentSize();
+        icon->setScale(size / std::max(bounds.width, bounds.height));
+        icon->setPosition(x, y);
+        parent.addChild(icon);
+    }
+}
+
 // 节点由场景树持有，HUD 统一管理文字、反馈的寿命和弹窗。
 struct Hud {
     Node* root = nullptr;
     Node* overlay = nullptr;
     Menu* pauseButton = nullptr;
     Label* stats = nullptr;
-    Label* orders = nullptr;
+    Node* orderList = nullptr;
+    Node* handIcon = nullptr;
     Label* held = nullptr;
+    std::vector<OrderId> visibleOrderIds;
+    std::vector<Label*> orderTimers;
+    std::string handIconPath;
+    bool orderListInitialized = false;
     Label* feedback = nullptr;
     RecipeLookup lookup;
     float feedbackTime = 0.0f;
 
-    // 一次只写一张单。菜谱暂时查不到时，仍显示菜谱编号和倒计时。
-    void appendOrder(std::string& text, const OrderInfo& order) const {
-        const auto* recipe = lookup ? lookup(order.recipeId) : nullptr;
-        text += recipe ? recipe->name : "Recipe " + std::to_string(order.recipeId);
-        text += "  |  " + Seconds(order.remainingSeconds);
-        if (!recipe) {
-            return;
+    // 订单列表变化时才重新排版，每帧只刷新剩余秒数。
+    void refreshOrders(const GameSnapshot& state) {
+        std::vector<OrderId> activeIds;
+        for (const auto& order : state.orders) {
+            if (order.status == OrderStatus::Active) {
+                activeIds.push_back(order.orderId);
+            }
         }
-        for (const auto& ingredient : recipe->ingredients) {
-            text += "\n" + FoodName(ingredient.ingredient, ingredient.cutState, ingredient.heatState);
+        if (!orderListInitialized || activeIds != visibleOrderIds) {
+            orderListInitialized = true;
+            visibleOrderIds = std::move(activeIds);
+            orderList->removeAllChildren();
+            orderTimers.clear();
+            float y = 0.0f;
+            for (const auto& order : state.orders) {
+                if (order.status == OrderStatus::Active) {
+                    orderTimers.push_back(addOrder(order, y));
+                    y -= 78.0f;
+                }
+            }
+            if (orderTimers.empty()) {
+                AddText(*orderList, "No active orders", 14, 0, 0, true);
+            }
+        }
+        std::size_t index = 0;
+        for (const auto& order : state.orders) {
+            if (order.status == OrderStatus::Active) {
+                SetText(*orderTimers[index++], Seconds(order.remainingSeconds));
+            }
         }
     }
 
-    std::string orderText(const GameSnapshot& state) const {
-        std::string text;
-        for (const auto& order : state.orders) {
-            if (order.status != OrderStatus::Active) {
-                continue;
+    Label* addOrder(const OrderInfo& order, float y) {
+        const auto* recipe = lookup ? lookup(order.recipeId) : nullptr;
+        const auto title = recipe ? FormatBurgerOrder(*recipe, order.points)
+            : "Recipe " + std::to_string(order.recipeId) + " +" + std::to_string(order.points);
+        AddFoodIcon(*orderList, GetBurgerIcon(order.recipeId), 32, 16, y - 4);
+        AddText(*orderList, title, 16, 36, y, true);
+        auto* timer = AddText(*orderList, "", 14, 207, y);
+        timer->setAnchorPoint(Vec2(1, 0.5f));
+
+        // 两列列出加工要求，为四种原料的豪华汉堡保留两行。
+        if (recipe) {
+            for (std::size_t i = 0; i < recipe->ingredients.size(); ++i) {
+                const auto& part = recipe->ingredients[i];
+                const auto visual = GetFoodVisual(part.ingredient, part.cutState, part.heatState);
+                const float x = static_cast<float>(i % 2) * 105.0f;
+                const float lineY = y - 29.0f - static_cast<float>(i / 2) * 20.0f;
+                AddFoodIcon(*orderList, visual.iconPath, 19, x + 9, lineY);
+                AddText(*orderList, visual.label, 11, x + 21, lineY, true);
             }
-            if (!text.empty()) {
-                text += "\n\n";
-            }
-            appendOrder(text, order);
         }
-        return text.empty() ? "No active orders" : text;
+        return timer;
+    }
+
+    void refreshHand(const GameSnapshot& state, ItemId id) {
+        const auto* item = state.findItem(id);
+        const char* path = item ? GetFoodVisual(*item).iconPath : "";
+        if (handIconPath != path) {
+            handIconPath = path;
+            handIcon->removeAllChildren();
+            AddFoodIcon(*handIcon, path, 26, 0, 0);
+        }
+        held->setPositionX(*path ? 48.0f : 18.0f);
+        SetText(*held, "In hand: " + ItemText(state, id));
     }
 
     void message(const std::string& text, bool success = true) {
@@ -275,13 +314,16 @@ public:
         panel->setPosition(left, 0);
         root->addChild(panel);
         hud_.stats = AddText(*root, "", 23, 18, size.height - 33, true);
-        hud_.held = AddText(*root, "", 17, 18, 78, true);
+        hud_.held = AddText(*root, "", 15, 18, 78, true);
+        hud_.handIcon = Node::create();
+        hud_.handIcon->setPosition(30, 78);
+        root->addChild(hud_.handIcon);
         hud_.feedback = AddText(*root, "", 17, 18, 51, true);
         AddText(*root, "WASD  Move   |   SPACE  Use   |   Empty Plate station: SPACE twice to set a plate", 15, 18, 23, true);
         AddText(*root, "Current orders", 24, left + 16, size.height - 35, true);
-        hud_.orders = AddText(*root, "", 14, left + 16, size.height - 76, true);
-        hud_.orders->setAnchorPoint(Vec2(0, 1));
-        hud_.orders->setHorizontalAlignment(TextHAlignment::LEFT);
+        hud_.orderList = Node::create();
+        hud_.orderList->setPosition(left + 15, size.height - 78);
+        root->addChild(hud_.orderList);
         hud_.pauseButton = AddButton(*root, "Pause", left + kSidebarWidth / 2, 45,
             [this](Ref*) { setPauseMenuVisible(true, *session_); });
     }
@@ -300,8 +342,8 @@ public:
         SetText(*hud_.stats, "Time  " + Seconds(state.remainingSeconds) + "     Score  " +
                 std::to_string(state.score) + " / " + std::to_string(state.targetScore));
         const auto hand = state.players.empty() ? kNoItem : state.players.front().heldItem;
-        SetText(*hud_.held, "In hand: " + ItemText(state, hand));
-        SetText(*hud_.orders, hud_.orderText(state));
+        hud_.refreshHand(state, hand);
+        hud_.refreshOrders(state);
     }
 
     void showActionFeedback(const CommandOutcome& outcome) override {

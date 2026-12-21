@@ -70,7 +70,10 @@ bool AppDelegate::applicationDidFinishLaunching() {
     auto glview = director->getOpenGLView();
     if(!glview) {
 #if (CC_TARGET_PLATFORM == CC_PLATFORM_WIN32) || (CC_TARGET_PLATFORM == CC_PLATFORM_MAC) || (CC_TARGET_PLATFORM == CC_PLATFORM_LINUX)
-        glview = GLViewImpl::createWithRect("Overcooked", cocos2d::Rect(0, 0, designResolutionSize.width, designResolutionSize.height));
+        // 窗口允许拉伸和最大化，画面仍按设计分辨率等比缩放。
+        glview = GLViewImpl::createWithRect("Overcooked",
+            cocos2d::Rect(0, 0, designResolutionSize.width, designResolutionSize.height),
+            1.0f, true);
 #else
         glview = GLViewImpl::create("Overcooked");
 #endif
@@ -105,6 +108,10 @@ bool AppDelegate::applicationDidFinishLaunching() {
         return false;
     }
     director->runWithScene(scene);
+#if CC_TARGET_PLATFORM == CC_PLATFORM_WIN32
+    // Windows 启动时直接用最大的窗口，仍可通过平台标题栏还原到可拖拽大小。
+    glfwMaximizeWindow(static_cast<GLViewImpl*>(glview)->getWindow());
+#endif
 
     return true;
 }

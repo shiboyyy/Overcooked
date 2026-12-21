@@ -3,8 +3,10 @@
 #include "GameSnapshot.h"
 #include "OrderSystem.h"
 #include "PlayerManager.h"
+#include "Recipe.h"
 
 #include <algorithm>
+#include <cassert>
 #include <limits>
 
 namespace overcooked {
@@ -30,16 +32,19 @@ CommandOutcome Kitchen::interact(const PlayerState& player, PlayerManager& playe
         return CommandOutcome::denied(PlayerDenialReason::kHandFull);
     }
 
-    // 先让 B 更新局部手持编号。出餐只清盘中材料，不改变手里的盘号。
+    // 拿放和出餐先更新局部编号，成功后统一写回 A 的手持槽。
     ItemId held = player.heldItem;
-    if (station->kind == StationKind::kServingBin) {
-        return deliver(station->id, held, orders);
-    }
     CommandOutcome result;
-    result.action = transfer(*station, held);
+    if (station->kind == StationKind::kServingBin) {
+        result = deliver(station->id, held, orders);
+    } else {
+        result.action = transfer(*station, held);
+    }
     if (result.action.success && held != player.heldItem) {
         // 同一帧内只在空手和持物间切换，玩家已由对局检查。
-        players.SetHeldItem(player.player, held);
+        const bool written = players.SetHeldItem(player.player, held);
+        assert(written);
+        (void)written;
     }
     return result;
 }
@@ -82,7 +87,7 @@ ActionResult Kitchen::transfer(const StationState& station, ItemId& held) {
     return placed;
 }
 
-CommandOutcome Kitchen::deliver(StationId station, ItemId plate, OrderSystem& orders) {
+CommandOutcome Kitchen::deliver(StationId station, ItemId& plate, OrderSystem& orders) {
     // 烧焦的肉饼无法装盘，直接送到出餐口也应提示烧焦。
     const auto* item = items_.GetItem(plate);
     if (item && item->heatState == HeatState::Burnt) {
@@ -94,8 +99,8 @@ CommandOutcome Kitchen::deliver(StationId station, ItemId plate, OrderSystem& or
     if (!result.action.success) {
         return result;
     }
-    // 只在找到有效订单时清空这只盘，错单和超时都保留原菜。
-    return orders.tryDeliver(dish, [this, plate] { return items_.ClearPlate(plate); });
+    // 回调同步执行。只有匹配到有效订单才消耗餐盘和食材。
+    return orders.tryDeliver(dish, [this, &plate] { return ConsumeServedDish(items_, plate); });
 }
 
 void Kitchen::copyItem(ItemId id, GameSnapshot& state) const {
