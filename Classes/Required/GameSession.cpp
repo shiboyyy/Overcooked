@@ -134,7 +134,7 @@ public:
             return CommandOutcome::denied(reason);
         }
         auto result = round.kitchen.interact(*player, round.players, *round.orders);
-        // 唯一加分入口。清盘失败、错单和普通拿放的 scoreDelta 都是 0。
+        // 唯一加分入口。餐盘消费失败、错单和普通拿放的 scoreDelta 都是 0。
         round.score += result.scoreDelta;
         return result;
     }

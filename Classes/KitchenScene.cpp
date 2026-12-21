@@ -1,5 +1,6 @@
 // 厨房画面与键盘输入。正式对局交给 GameSession 推进，createWithMap 供 A 单独预览地图。
 #include "KitchenScene.h"
+#include "FoodPresentation.h"
 #include "GameSession.h"
 #include "GameUi.h"
 #include "GameSnapshot.h"
@@ -10,6 +11,18 @@
 
 namespace overcooked {
 namespace {
+
+cocos2d::Sprite* CreateFoodSprite(const char* path, float size) {
+    if (!path || !*path || !cocos2d::FileUtils::getInstance()->isFileExist(path)) {
+        return nullptr;
+    }
+    auto* icon = cocos2d::Sprite::create(path);
+    if (icon) {
+        const auto bounds = icon->getContentSize();
+        icon->setScale(size / std::max(bounds.width, bounds.height));
+    }
+    return icon;
+}
 
 // 每种工位用什么颜色画（R, G, B）
 cocos2d::Color4F StationColor(StationKind kind) {
@@ -118,6 +131,8 @@ bool KitchenScene::init() {
     groundNode_ = layer(0);
     stationNode_ = layer(1);
     itemsNode_ = layer(2);
+    stationItems_ = cocos2d::Node::create();
+    contentRoot_->addChild(stationItems_, 2);
     highlightNode_ = layer(3);
     actorNode_ = layer(4);
 
@@ -199,6 +214,13 @@ void KitchenScene::BuildStations() {
             idLabel->setTextColor(cocos2d::Color4B(25, 23, 30, 255));
         }
         stationNode_->addChild(idLabel);
+        if (session_ && station.ProvidesIngredient()) {
+            const auto visual = GetFoodVisual(station.providesIngredient);
+            if (auto* icon = CreateFoodSprite(visual.iconPath, 35.0f)) {
+                icon->setPosition(center + cocos2d::Vec2(0, -6.0f));
+                stationNode_->addChild(icon);
+            }
+        }
     }
 }
 
@@ -206,6 +228,9 @@ void KitchenScene::RefreshItems(const GameSnapshot& state) {
     using cocos2d::Color4F;
     using cocos2d::Vec2;
     itemsNode_->clear();
+    for (auto* icon : stationItems_->getChildren()) {
+        icon->setVisible(false);
+    }
     for (const auto& view : state.stations) {
         const auto& station = view.state;
         if (station.itemId == kNoItem) {
@@ -217,8 +242,25 @@ void KitchenScene::RefreshItems(const GameSnapshot& state) {
             continue;
         }
         const auto center = CellCenter(placement->cell) - Vec2(0, 1);
-        itemsNode_->drawSolidCircle(center, 9, 0, 18, ItemColor(*item));
-        itemsNode_->drawCircle(center, 9, 0, 18, false, Color4F::BLACK);
+        // 同一工位的食材状态变化时才换图，例如生肉煎熟或烧焦。
+        const auto visual = GetFoodVisual(*item);
+        const int tag = static_cast<int>(station.id);
+        auto* icon = stationItems_->getChildByTag(tag);
+        if (!icon || icon->getName() != visual.iconPath) {
+            if (icon) icon->removeFromParent();
+            icon = CreateFoodSprite(visual.iconPath, 30.0f);
+            if (icon) {
+                icon->setName(visual.iconPath);
+                stationItems_->addChild(icon, 0, tag);
+            }
+        }
+        if (icon) {
+            icon->setPosition(center);
+            icon->setVisible(true);
+        } else {
+            itemsNode_->drawSolidCircle(center, 9, 0, 18, ItemColor(*item));
+            itemsNode_->drawCircle(center, 9, 0, 18, false, Color4F::BLACK);
+        }
         if (station.kind != StationKind::kStove && station.kind != StationKind::kCuttingBoard) {
             continue;
         }

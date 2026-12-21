@@ -59,4 +59,8 @@ namespace overcooked {
     // 根据餐盘内容进行成菜判定
     DishInfo EvaluateDish(const ItemManager& manager, ItemId plateId);
 
+    // 仅在订单匹配后的同步回调中调用。传入独立的手持编号副本。
+    // 成功删除完整菜品和盘子并置空编号，失败保留原状态。
+    bool ConsumeServedDish(ItemManager& manager, ItemId& heldItem);
+
 } // namespace overcooked

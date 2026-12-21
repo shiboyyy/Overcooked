@@ -27,10 +27,8 @@ public:
     virtual const std::vector<OrderInfo>& orders() const = 0;
 
     // 先拒绝烧焦或未成菜，再匹配最早的同菜有效单。没有有效单时区分超时和错单。
-    // C 把“清空这一只盘”的操作作为 consumePlate 传入。匹配后才同步调用一次。
-    // B 清盘成功返回 true；失败返回 false 且保留原盘。回调缺失或失败时订单和分数不变。
-    // 回调同步执行。期间再次交付会返回 kConsumeFailed，重置和推进时间会被忽略。
-    // 清盘成功后完成订单，由对局加分。清盘失败时，回调本身应保证盘中食材完整。
+    // C 传入消费餐盘及食材的回调。匹配后同步调用一次，成功才完成订单。
+    // 失败时保留原盘、订单和分数。回调期间忽略重置和计时，拒绝再次交付。
     virtual CommandOutcome tryDeliver(const DishInfo& dish,
                                       const std::function<bool()>& consumePlate) = 0;
 };

@@ -12,6 +12,7 @@
 #include "ActionResult.h"  // 定义操作成功或失败的统一结果，以及失败原因。
 #include "ItemTypes.h"  // 定义物品状态、盘中食材和成菜判定结果，供画面显示和出餐核对。
 #include "Recipe.h"  // 定义菜谱及其查询入口，供判菜和订单栏读取食材与加工要求。
+#include "FoodPresentation.h"  // 食材状态名称、图标路径和订单标题。
 #include "Station.h"  // 定义工位种类、占用与加工状态。
 
 // C 提供 · 关卡、订单、计分与对局界面
