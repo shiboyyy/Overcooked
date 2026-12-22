@@ -262,12 +262,8 @@ namespace overcooked
             return result;
         }
 
-        // 装盘台上已有物品时不能供应新餐盘
-        if (!station->IsEmpty())
-        {
-            result.actionReason = ActionDenialReason::kStationOccupied;
-            return result;
-        }
+        // 装盘台就是一个不限量的盘子堆：台面上放着餐盘时，空手照样能再领一个
+        // 新盘子（原来这里会以"工位被占用"拒绝，导致没有空位放盘子时拿不到盘子）。
 
         // 创建空餐盘
         ItemId newItem = itemManager.CreatePlate();
@@ -1018,14 +1014,15 @@ namespace overcooked
             return result;
         }
 
-        // 只有装盘台可以执行装盘操作
-        if (station->kind != StationKind::kPlateStation)
+        // 装盘台和普通台面都可以执行装盘操作（台面上放着餐盘即可）
+        if (station->kind != StationKind::kPlateStation &&
+            station->kind != StationKind::kCounter)
         {
             result.actionReason = ActionDenialReason::kWrongItem;
             return result;
         }
 
-        // 装盘台上必须有餐盘
+        // 工位上必须放着餐盘
         if (station->IsEmpty())
         {
             result.actionReason = ActionDenialReason::kStationEmpty;
@@ -1056,6 +1053,125 @@ namespace overcooked
         if (result.success)
         {
             heldItem = kNoItem;
+        }
+
+        return result;
+    }
+
+    // 端着餐盘时，把工位上的食材直接装进手里的餐盘
+    ActionResult StationManager::PlateFromStation(StationId id, ItemManager& itemManager, ItemId& heldItem)
+    {
+        ActionResult result;
+
+        const StationState* station = GetStation(id);
+
+        // 检查工位是否存在
+        if (station == nullptr)
+        {
+            result.actionReason = ActionDenialReason::kInvalidStation;
+            return result;
+        }
+
+        // 只有能暂存食材的工位才能"从工位装盘"
+        if (station->kind != StationKind::kCounter &&
+            station->kind != StationKind::kCuttingBoard &&
+            station->kind != StationKind::kStove &&
+            station->kind != StationKind::kOven)
+        {
+            result.actionReason = ActionDenialReason::kWrongItem;
+            return result;
+        }
+
+        // 检查玩家手里拿的确实是餐盘
+        const ItemState* plate = itemManager.GetItem(heldItem);
+
+        if (plate == nullptr || plate->kind != ItemKind::Plate)
+        {
+            result.actionReason = ActionDenialReason::kInvalidItem;
+            return result;
+        }
+
+        // 工位上没有食材
+        if (station->IsEmpty())
+        {
+            result.actionReason = ActionDenialReason::kStationEmpty;
+            return result;
+        }
+
+        // 正在加工中的食材还不能装盘
+        if (station->processState == StationProcessState::Processing)
+        {
+            result.actionReason = ActionDenialReason::kProcessing;
+            return result;
+        }
+
+        // 先尝试把工位上的食材装进餐盘，成功了才清空工位
+        result = itemManager.AddIngredientToPlate(heldItem, station->itemId);
+
+        if (result.success)
+        {
+            StationState* mutableStation = GetMutableStation(id);
+
+            mutableStation->itemId = kNoItem;
+            mutableStation->elapsedTime = 0.0f;
+            mutableStation->processState = StationProcessState::Idle;
+        }
+
+        return result;
+    }
+
+    // 端着餐盘时，直接从食材箱取一份食材装进手里的餐盘
+    ActionResult StationManager::PlateFromCrate(StationId id, ItemManager& itemManager, ItemId& heldItem)
+    {
+        ActionResult result;
+
+        const StationState* station = GetStation(id);
+
+        // 检查工位是否存在
+        if (station == nullptr)
+        {
+            result.actionReason = ActionDenialReason::kInvalidStation;
+            return result;
+        }
+
+        // 只有食材箱能直接"取料装盘"
+        if (station->kind != StationKind::kCrate)
+        {
+            result.actionReason = ActionDenialReason::kWrongItem;
+            return result;
+        }
+
+        // 检查玩家手里拿的确实是餐盘
+        const ItemState* plate = itemManager.GetItem(heldItem);
+
+        if (plate == nullptr || plate->kind != ItemKind::Plate)
+        {
+            result.actionReason = ActionDenialReason::kInvalidItem;
+            return result;
+        }
+
+        // 食材箱没有配置出什么食材
+        if (station->supplyIngredient == IngredientKind::None)
+        {
+            result.actionReason = ActionDenialReason::kWrongIngredient;
+            return result;
+        }
+
+        // 先取出一份食材
+        ItemId newItem = itemManager.CreateIngredient(station->supplyIngredient);
+
+        if (newItem == kNoItem)
+        {
+            result.actionReason = ActionDenialReason::kItemLimitReached;
+            return result;
+        }
+
+        // 装进手里的餐盘；装不进去就把这份食材撤掉，餐盘保持原样
+        result = itemManager.AddIngredientToPlate(heldItem, newItem);
+
+        if (!result.success)
+        {
+            itemManager.RemoveItem(newItem);
         }
 
         return result;

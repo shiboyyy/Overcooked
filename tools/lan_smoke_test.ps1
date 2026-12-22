@@ -26,6 +26,7 @@ public class LanCtl {
   [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr hWnd, ref POINT p);
   [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr hWnd, int x, int y, int w, int h, bool repaint);
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
   [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
   [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
   public struct RECT { public int Left, Top, Right, Bottom; }
@@ -78,6 +79,9 @@ function Shot($win, $name) {
 }
 
 function ClickDesign($win, [double]$dx, [double]$dy) {
+  # 先把窗口切到前台：不在前台的窗口，第一次点击会被系统拿去激活窗口，游戏收不到
+  [LanCtl]::SetForegroundWindow($win.hwnd) | Out-Null
+  Start-Sleep -Milliseconds 120
   $cr = New-Object LanCtl+RECT
   [LanCtl]::GetClientRect($win.hwnd, [ref]$cr) | Out-Null
   $cw = [double]($cr.Right - $cr.Left)
@@ -114,12 +118,12 @@ $hostWin = LaunchWindow 0 0 700 450
 $clientWin = LaunchWindow 720 0 700 450
 
 # 主菜单 -> LAN Multiplayer -> Host a game
-ClickDesign $hostWin 480 269
+ClickDesign $hostWin 480 256
 ClickDesign $hostWin 480 358
 Shot $hostWin "1_host_lobby.png"
 
 # 主菜单 -> LAN Multiplayer -> Join a game -> Connect（默认填好 127.0.0.1，同机测试用）
-ClickDesign $clientWin 480 269
+ClickDesign $clientWin 480 256
 ClickDesign $clientWin 480 282
 Shot $clientWin "2_client_join_screen.png"
 ClickDesign $clientWin 480 240
@@ -128,7 +132,7 @@ Shot $clientWin "3_client_lobby.png"
 # 主机此时已经看到选关界面：点第一张卡片 Training Kitchen
 Start-Sleep -Seconds 1
 Shot $hostWin "4_host_level_select.png"
-ClickDesign $hostWin 259 451
+ClickDesign $hostWin 259 372
 Start-Sleep -Seconds 2
 Shot $hostWin "5_host_kitchen_before.png"
 Shot $clientWin "6_client_kitchen_before.png"

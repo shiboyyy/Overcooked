@@ -15,6 +15,7 @@
 //     B  砧板（切配）  S  炉灶（加热）
 //     O  烤箱（烤面包胚）  P  装盘台
 //     V  出餐口        X  垃圾桶（清理/丢弃）
+//     =  普通台面（空着能放餐盘 / 食材，也可以把餐盘放在这里再往上装食材）
 //     1  玩家 1 出生点 2  玩家 2 出生点
 //
 //  取料点（都是 kCrate 类型，靠字符区分出什么食材）：
@@ -51,7 +52,7 @@ const char* const kMapTest01Lines[] = {
     "#..B..S..P..V..#",
     "#..............#",
     "#..1.......2X..#",
-    "#..............#",
+    "#.=..=..=......#",
     "################",
 };
 const int kMapTest01LineCount = 9;
@@ -69,7 +70,7 @@ const char* const kMapTest02Lines[] = {
     "#..............#",
     "#..S........V..#",
     "#....1....2....#",
-    "#.......X......#",
+    "#.=..=..X..=...#",
     "################",
 };
 const int kMapTest02LineCount = 9;
@@ -87,7 +88,7 @@ const char* const kMapTest03Lines[] = {
     "#....M..n........#",
     "#..1.......2.....#",
     "#................#",
-    "#........X.......#",
+    "#..=..=..X..=....#",
     "##################",
 };
 const int kMapTest03LineCount = 10;
@@ -105,7 +106,7 @@ const char* const kMapTest04Lines[] = {
     "#..B..S..P.......#",
     "#....M..n........#",
     "#..1.........2...#",
-    "#.......X........#",
+    "#..=..=.X..=.....#",
     "##################",
 };
 const int kMapTest04LineCount = 10;
@@ -199,6 +200,7 @@ MapDefinition BuildFromAscii(MapId id,
                 case 'P': kind = StationKind::kPlateStation; break;
                 case 'V': kind = StationKind::kServingBin;   break;
                 case 'X': kind = StationKind::kTrash;        break;
+                case '=': kind = StationKind::kCounter;      break;  // 静止的普通台面
                 case 'M': kind = StationKind::kCounter;      moving = true; break;
                 case 'n':
                 {

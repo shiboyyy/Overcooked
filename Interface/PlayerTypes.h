@@ -174,19 +174,18 @@ enum class PlayerDenialReason : std::int32_t {
 };
 
 // 给界面显示用的名字。
-// 说明：同 StationKindName，暂时用英文，避免不同电脑的源文件编码不一致导致乱码。
-//       等 B 定下界面文字怎么存，再统一改成中文。
+// 说明：界面显示用的中文提示（源文件统一为 UTF-8 with BOM，保证各编译器的中文字面量一致）。
 inline const char* PlayerDenialName(PlayerDenialReason reason) {
     switch (reason) {
-        case PlayerDenialReason::kNone:       return "OK";
-        case PlayerDenialReason::kNoPlayer:   return "No such player";
-        case PlayerDenialReason::kNoTarget:   return "Nothing in front of you";
-        case PlayerDenialReason::kOutOfRange: return "Too far away";
-        case PlayerDenialReason::kHandEmpty:  return "Your hands are empty";
-        case PlayerDenialReason::kHandFull:   return "Your hands are full";
-        case PlayerDenialReason::kPaused:     return "Game is paused";
+        case PlayerDenialReason::kNone:       return "可以操作";
+        case PlayerDenialReason::kNoPlayer:   return "没有这个玩家";
+        case PlayerDenialReason::kNoTarget:   return "面前没有可操作的工位";
+        case PlayerDenialReason::kOutOfRange: return "离得太远了";
+        case PlayerDenialReason::kHandEmpty:  return "手里是空的，需要先拿东西";
+        case PlayerDenialReason::kHandFull:   return "手里已经拿着东西了";
+        case PlayerDenialReason::kPaused:     return "游戏已暂停";
     }
-    return "Unknown";
+    return "未知状态";
 }
 
 }  // namespace overcooked

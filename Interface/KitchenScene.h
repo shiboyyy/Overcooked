@@ -61,12 +61,19 @@ private:
                                      unsigned int localPlayerMask);
 
     cocos2d::Vec2 CellCenter(GridPos cell) const;
-    void BuildGround();      // 画地板和墙
-    void BuildStations();    // 预览模式：画一次工位
-    void RefreshStations(const GameSnapshot& state);  // 正式对局：按快照画工位（含会移动的工位）
-    void RefreshItems(const GameSnapshot& state);
-    void RefreshPlayers(const std::vector<PlayerState>& players);  // 用同一帧的位置和目标绘制角色及高亮框
-    void RefreshHint();      // 更新左上角的提示文字
+    void BuildGround();      // 铺地板和墙
+    void BuildStations();    // 预览模式：摆一次工位
+    void RefreshStations(const GameSnapshot& state);  // 正式对局：按快照刷新工位（含会移动的工位）
+    void RefreshItems(const GameSnapshot& state);     // 物品图标与加工进度条
+
+    // 用同一帧的位置、朝向和目标刷新角色、手持物与高亮框。
+    // state 为空（预览模式）时只画角色本身。
+    void RefreshPlayers(const std::vector<PlayerState>& players, const GameSnapshot* state = nullptr);
+
+    void AnimateAction(PlayerId player, bool success);  // 交互成功：厨师弹一下；失败：左右晃一下
+    void SpawnScorePop(const CommandOutcome& outcome, const GameSnapshot& state);  // 出餐得分飘字
+
+    void RefreshHint();      // 更新左上角的提示文字（预览模式）
     void FitToScreen();      // 把整张地图缩放到窗口大小
     void InstallKeyboard();
 
@@ -83,18 +90,18 @@ private:
     unsigned int localPlayerMask_ = 0x3;  // 这台电脑控制哪些玩家
 
     cocos2d::Node* contentRoot_ = nullptr;        // 地图内容的容器（缩放用）
-    cocos2d::DrawNode* groundNode_ = nullptr;     // 地板 + 墙
-    cocos2d::DrawNode* stationNode_ = nullptr;    // 工位
+    cocos2d::Node* groundNode_ = nullptr;         // 地板 + 墙（贴图）
+    cocos2d::Node* stationNode_ = nullptr;        // 工位底座和名字
     cocos2d::Node* stationIcons_ = nullptr;       // 工位图标（贴图），由场景树持有
-    cocos2d::DrawNode* highlightNode_ = nullptr;  // 目标高亮
-    cocos2d::Node* stationItems_ = nullptr;       // 工位上物品的贴图，由场景树持有
-    cocos2d::DrawNode* itemsNode_ = nullptr;
-    cocos2d::DrawNode* actorNode_ = nullptr;      // 角色
-    cocos2d::Node* actorIcons_ = nullptr;         // 角色头像贴图
-    cocos2d::Label* hintLabel_ = nullptr;         // 提示文字
+    cocos2d::Node* stationItems_ = nullptr;       // 工位上的物品、加工进度条
+    cocos2d::Node* highlightNode_ = nullptr;      // 角色面前的目标高亮
+    cocos2d::Node* actorNode_ = nullptr;          // 角色（厨师、名牌、手持物）
+    cocos2d::Node* floatTextNode_ = nullptr;      // 出餐得分飘字
+    cocos2d::Label* hintLabel_ = nullptr;         // 预览模式的提示文字
 
     std::string stationSignature_;  // 工位布局签名：动态工位换格后才重画
     bool paused_ = false;
+    float animationTime_ = 0.0f;   // 累计时间，用来做高亮框的呼吸动画
     std::uint32_t sequenceCounter_ = 0;  // 给每条命令编号（C 排序、去重用）
 };
 

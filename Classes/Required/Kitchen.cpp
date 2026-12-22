@@ -23,12 +23,15 @@ CommandOutcome Kitchen::interact(const PlayerState& player, PlayerManager& playe
         return CommandOutcome::denied(ActionDenialReason::kInvalidStation);
     }
 
-    // 空手无法丢弃或出餐，手里已有物品时不能再取原料。
+    // 空手无法丢弃或出餐；手里拿着食材时不能再取原料。
     if (player.IsHandEmpty() &&
         (station->kind == StationKind::kServingBin || station->kind == StationKind::kTrash)) {
         return CommandOutcome::denied(PlayerDenialReason::kHandEmpty);
     }
-    if (!player.IsHandEmpty() && station->kind == StationKind::kCrate) {
+    // 端着餐盘时可以从食材箱直接取料装盘，所以只有手里拿着食材才算"手满"。
+    const auto* inHand = items_.GetItem(player.heldItem);
+    const bool holdingPlate = inHand && inHand->kind == ItemKind::Plate;
+    if (!player.IsHandEmpty() && !holdingPlate && station->kind == StationKind::kCrate) {
         return CommandOutcome::denied(PlayerDenialReason::kHandFull);
     }
 
@@ -51,13 +54,20 @@ CommandOutcome Kitchen::interact(const PlayerState& player, PlayerManager& playe
 
 ActionResult Kitchen::transfer(const StationState& station, ItemId& held) {
     const auto id = station.id;
+    const auto* item = items_.GetItem(held);
+
     if (station.kind == StationKind::kCrate) {
+        // 端着餐盘取料：直接把食材装进手里的餐盘，不用再找地方放盘子。
+        if (item && item->kind == ItemKind::Plate) {
+            return stations_.PlateFromCrate(id, items_, held);
+        }
         return stations_.SupplyIngredient(id, items_, held);
     }
     if (station.kind == StationKind::kTrash) {
         return stations_.DiscardItem(id, items_, held);
     }
     if (held == kNoItem) {
+        // 装盘台空着就领一个新餐盘（盘子堆不限量），否则把台面上的东西拿起来。
         if (station.kind == StationKind::kPlateStation && station.IsEmpty()) {
             return stations_.SupplyPlate(id, items_, held);
         }
@@ -69,9 +79,28 @@ ActionResult Kitchen::transfer(const StationState& station, ItemId& held) {
         return stations_.TakeItem(id, items_, held);
     }
 
-    const auto* item = items_.GetItem(held);
-    if (station.kind == StationKind::kPlateStation && item && item->kind == ItemKind::Ingredient) {
-        return stations_.AssembleDish(id, items_, held);
+    // 端着餐盘走到放着食材的工位：把食材直接装进手里的餐盘。
+    if (item && item->kind == ItemKind::Plate && !station.IsEmpty()) {
+        const auto* stored = items_.GetItem(station.itemId);
+        const bool foodStation =
+            station.kind == StationKind::kCounter ||
+            station.kind == StationKind::kCuttingBoard ||
+            station.kind == StationKind::kStove ||
+            station.kind == StationKind::kOven;
+        if (foodStation && stored && stored->kind == ItemKind::Ingredient) {
+            return stations_.PlateFromStation(id, items_, held);
+        }
+    }
+
+    // 手里是食材：装盘台或放着餐盘的普通台面都可以把食材装进餐盘。
+    if (item && item->kind == ItemKind::Ingredient && !station.IsEmpty()) {
+        const auto* stored = items_.GetItem(station.itemId);
+        const bool plateSurface =
+            station.kind == StationKind::kPlateStation ||
+            station.kind == StationKind::kCounter;
+        if (plateSurface && stored && stored->kind == ItemKind::Plate) {
+            return stations_.AssembleDish(id, items_, held);
+        }
     }
 
     // 放下未切蔬菜即启动计时。已切好的蔬菜不重复加工。

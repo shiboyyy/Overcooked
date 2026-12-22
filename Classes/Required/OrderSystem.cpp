@@ -34,6 +34,19 @@ public:
         return orders_;
     }
 
+    // 计划里的订单都出过了，而且每一张都已交付或过期，才算全部结束。
+    bool allOrdersFinished() const override {
+        if (orders_.size() < schedule_.size()) {
+            return false;  // 还有没到出单时间的订单
+        }
+        for (const auto& order : orders_) {
+            if (order.status == OrderStatus::Active) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     CommandOutcome tryDeliver(const DishInfo& dish,
                               const std::function<bool()>& consumePlate) override {
         if (clearingPlate_) {

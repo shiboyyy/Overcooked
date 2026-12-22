@@ -853,18 +853,22 @@ int main()
               manager.GetStation(7)->itemId == plateId,
               "T55 Place plate on plate station");
 
-        // T56 装盘台被占用时拒绝供应新餐盘
+        // T56 装盘台被占用时照样能领新餐盘（装盘台是不限量的盘子堆）
         heldItem = kNoItem;
 
         transferResult =
             manager.SupplyPlate(
                 7, itemManager, heldItem);
 
-        Check(!transferResult.success &&
-              transferResult.actionReason ==
-                  ActionDenialReason::kStationOccupied &&
-              heldItem == kNoItem,
-              "T56 Reject plate supply when occupied");
+        Check(transferResult.success &&
+              heldItem != kNoItem &&
+              heldItem != plateId &&
+              manager.GetStation(7)->itemId == plateId,
+              "T56 Supply new plate when occupied");
+
+        // 清理多领出的餐盘，恢复装盘台上仍是原餐盘的状态
+        manager.DiscardItem(9, itemManager, heldItem);
+        heldItem = kNoItem;
 
         // T57 从装盘台取回餐盘
         transferResult =
@@ -2467,6 +2471,123 @@ int main()
             Check(valid && !second.success && !dish.completed &&
                   !dish.burnt && dish.recipeId == kNoRecipe,
                   "T206 Clear stale dish information after failed serving");
+        }
+
+        // T207 端着餐盘可以从放着食材的普通台面上直接装盘
+        {
+            bool initialized = InitializeCookingTest(
+                manager, itemManager, map, heldItem);
+            ItemId plate = itemManager.CreatePlate();
+            ItemId bun = itemManager.CreateIngredient(IngredientKind::Bun);
+            heldItem = bun;
+            bool placed = initialized && plate != kNoItem && bun != kNoItem &&
+                manager.PlaceItem(10, itemManager, heldItem).success;
+            heldItem = plate;
+            ActionResult result =
+                manager.PlateFromStation(10, itemManager, heldItem);
+            const PlateContents* contents = itemManager.GetPlateContents(plate);
+            const StationState* state = manager.GetStation(10);
+            Check(placed && result.success && heldItem == plate &&
+                  state != nullptr && state->IsEmpty() &&
+                  contents != nullptr && contents->ingredients.size() == 1 &&
+                  contents->ingredients[0] == bun,
+                  "T207 Plate ingredient directly from counter with held plate");
+        }
+
+        // T208 工位正在加工时不能直接端着餐盘装走
+        {
+            bool initialized = InitializeCookingTest(
+                manager, itemManager, map, heldItem);
+            ItemId plate = itemManager.CreatePlate();
+            heldItem = itemManager.CreateIngredient(IngredientKind::Lettuce);
+            bool placed = initialized && plate != kNoItem &&
+                heldItem != kNoItem &&
+                manager.PlaceItem(5, itemManager, heldItem).success &&
+                manager.StartChopping(5, itemManager).success;
+            manager.Update(1.0f, itemManager);
+            heldItem = plate;
+            ActionResult result =
+                manager.PlateFromStation(5, itemManager, heldItem);
+            const PlateContents* contents = itemManager.GetPlateContents(plate);
+            Check(placed && !result.success &&
+                  result.actionReason == ActionDenialReason::kProcessing &&
+                  heldItem == plate && contents != nullptr &&
+                  contents->ingredients.empty() &&
+                  !manager.GetStation(5)->IsEmpty(),
+                  "T208 Reject plating while station is processing");
+        }
+
+        // T209 端着餐盘可以直接从食材箱取食材装盘
+        {
+            bool initialized = InitializeCookingTest(
+                manager, itemManager, map, heldItem);
+            ItemId plate = itemManager.CreatePlate();
+            heldItem = plate;
+            ActionResult result =
+                manager.PlateFromCrate(1, itemManager, heldItem);
+            const PlateContents* contents = itemManager.GetPlateContents(plate);
+            Check(initialized && plate != kNoItem && result.success &&
+                  heldItem == plate && contents != nullptr &&
+                  contents->ingredients.size() == 1 &&
+                  itemManager.GetItem(contents->ingredients[0]) != nullptr &&
+                  itemManager.GetItem(contents->ingredients[0])->ingredient ==
+                      IngredientKind::Bun,
+                  "T209 Plate ingredient from crate with held plate");
+        }
+
+        // T210 餐盘里已有同类食材时从食材箱装盘失败且不残留多余食材
+        {
+            bool initialized = InitializeCookingTest(
+                manager, itemManager, map, heldItem);
+            ItemId plate = itemManager.CreatePlate();
+            heldItem = plate;
+            ActionResult first =
+                manager.PlateFromCrate(1, itemManager, heldItem);
+            ActionResult second =
+                manager.PlateFromCrate(1, itemManager, heldItem);
+            const PlateContents* contents = itemManager.GetPlateContents(plate);
+            Check(initialized && first.success && !second.success &&
+                  second.actionReason ==
+                      ActionDenialReason::kDuplicateIngredient &&
+                  heldItem == plate && contents != nullptr &&
+                  contents->ingredients.size() == 1,
+                  "T210 Reject duplicate ingredient from crate");
+        }
+
+        // T211 餐盘放在普通台面上也能往上装食材
+        {
+            bool initialized = InitializeCookingTest(
+                manager, itemManager, map, heldItem);
+            ItemId plate = itemManager.CreatePlate();
+            heldItem = plate;
+            bool placed = initialized && plate != kNoItem &&
+                manager.PlaceItem(10, itemManager, heldItem).success;
+            heldItem = itemManager.CreateIngredient(IngredientKind::Bun);
+            ActionResult result =
+                manager.AssembleDish(10, itemManager, heldItem);
+            const StationState* state = manager.GetStation(10);
+            const PlateContents* contents = itemManager.GetPlateContents(plate);
+            Check(placed && result.success && heldItem == kNoItem &&
+                  state != nullptr && state->itemId == plate &&
+                  contents != nullptr && contents->ingredients.size() == 1,
+                  "T211 Assemble dish onto plate placed on counter");
+        }
+
+        // T212 没端餐盘时不能直接从工位装盘
+        {
+            bool initialized = InitializeCookingTest(
+                manager, itemManager, map, heldItem);
+            heldItem = itemManager.CreateIngredient(IngredientKind::Bun);
+            ItemId bun = heldItem;
+            bool placed = initialized && bun != kNoItem &&
+                manager.PlaceItem(10, itemManager, heldItem).success;
+            heldItem = itemManager.CreateIngredient(IngredientKind::Tomato);
+            ActionResult result =
+                manager.PlateFromStation(10, itemManager, heldItem);
+            Check(placed && !result.success &&
+                  result.actionReason == ActionDenialReason::kInvalidItem &&
+                  manager.GetStation(10)->itemId == bun,
+                  "T212 Reject plating without holding a plate");
         }
     }
 
