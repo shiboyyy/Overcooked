@@ -125,7 +125,9 @@ public:
         // 炉灶需要本帧经过的秒数，订单需要从开局起累计的秒数。
         round.kitchen.advance(step);
         round.orders->advanceTo(round.elapsed);
-        if (round.elapsed >= round.level.durationSeconds) {
+        // 时间到、或者订单栏已经清空（全部交付 / 全部超时，也没有新单等着出）：
+        // 已经没有事情可做了，直接结算，不再让玩家对着空厨房空等倒计时。
+        if (round.elapsed >= round.level.durationSeconds || round.orders->allOrdersFinished()) {
             round.phase = RoundPhase::Finished;
             round.movement.assign(round.movement.size(), PlayerCommand());
         }
@@ -170,6 +172,11 @@ public:
             result.scoreDelta += extra;
         }
         round.score += result.scoreDelta;
+        // 刚交完的是最后一张单：这一下就结束，不用等下一帧。
+        if (round.orders->allOrdersFinished()) {
+            round.phase = RoundPhase::Finished;
+            round.movement.assign(round.movement.size(), PlayerCommand());
+        }
         return result;
     }
 

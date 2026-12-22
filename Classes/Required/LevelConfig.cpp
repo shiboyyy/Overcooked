@@ -23,7 +23,7 @@ const std::vector<LevelConfig>& DefaultLevels() {
     // 单行订单依次填写菜谱号、开局后第几秒出单、能等几秒、交对得几分。
     // 同菜的有效订单按表中顺序匹配。不同菜可以先交任意一种。
     static const std::vector<LevelConfig> levels = {
-        {1, 1, "Training Kitchen", 150.0, 40, {
+        {1, 1, "新手厨房", 150.0, 40, {
             {kBasicBurger,     0,  80, 15},
             {kLettuceBurger,   0, 100, 25},
             {kTomatoBurger,   35,  95, 30},
@@ -31,7 +31,7 @@ const std::vector<LevelConfig>& DefaultLevels() {
             {kTomatoBurger,   85,  60, 30}
         }},
         // 第二关路线更长，豪华汉堡还要切两种蔬菜。错开后半场的出单时间。
-        {2, 2, "Dinner Rush", 240.0, 70, {
+        {2, 2, "晚餐高峰", 240.0, 70, {
             {kTomatoBurger,    0,  85, 30},
             {kBasicBurger,     0,  85, 15},
             {kLettuceBurger,  30,  95, 25},
@@ -40,7 +40,7 @@ const std::vector<LevelConfig>& DefaultLevels() {
             {kTomatoBurger,  165,  75, 30}
         }},
         // 第三关：烤箱厨房。芝士汉堡直接用芝士，烤面包汉堡要先把面包胚送进烤箱。
-        {3, 3, "Oven Special", 210.0, 80, {
+        {3, 3, "烤箱特辑", 210.0, 80, {
             {kCheeseBurger,    0,  90, 20},
             {kToastedBurger,   0, 100, 25},
             {kCheeseBurger,   45,  80, 20},
@@ -49,7 +49,7 @@ const std::vector<LevelConfig>& DefaultLevels() {
             {kCheeseBurger,  150,  55, 20}
         }},
         // 第四关：大厨房。两条加工线，单子又密又贵。
-        {4, 4, "Grand Feast", 300.0, 120, {
+        {4, 4, "豪华盛宴", 300.0, 120, {
             {kCheeseBurger,    0,  90, 20},
             {kBasicBurger,     0,  90, 15},
             {kToastedDeluxe,  40, 110, 40},

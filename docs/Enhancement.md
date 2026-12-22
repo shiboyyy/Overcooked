@@ -3,6 +3,8 @@
 > 分支：`feature/enhance`（基于 `develop`，已合并 `feature/order-game` 和 `feature/cooking`）
 > 负责人：A（汪舒琪）
 > 内容：在三个人原来的功能（A 的移动/地图/场景、B 的食材/工位/菜谱、C 的订单/流程/界面）之上做的一次整体加强
+>
+> **注意**：之后还有一轮「界面美化、全中文化、规则修正」，逐项记录在 [`Polish-Log.md`](Polish-Log.md)（含改前 / 改后对照、验证记录）。本文档里写的英文按钮 / 工位名、旧规则和 `docs/screenshots/` 的截图，都是那一轮之前的界面；那一轮改了什么见本文档第 13 节。
 
 ## 0. 一句话总结
 
@@ -146,6 +148,8 @@
 | 3 | 3 | Oven Special | 210 秒 | 80 | 6 | 烤箱 + 芝士 + 3 道新菜 + 小餐车 |
 | 4 | 4 | Grand Feast | 300 秒 | 120 | 7 | 大厨房：两条加工线、一台烤箱、一辆餐车 |
 
+> 全中文化以后，选关界面和结算里显示的名字依次是：新手厨房、晚餐高峰、烤箱特辑、豪华盛宴（对应表里的 1~4 关，`LevelConfig.cpp` 里的 `displayName`）。
+
 - 每关的订单表就是一行行「第几秒出单、能等几秒、交对得几分」。
 - `IsValidLevel` 会检查：订单时间合法、每道菜要的食材在地图上都有取料箱、所有订单加起来的分能达到目标分、`playerCount` 在 1~4 之间、地图上的出生点够用而且站得住人。
 - 选关卡片会显示：关卡名、时长 | 目标分 | 地图号、这关会出现的头 3 道菜的图标和名字。
@@ -171,6 +175,8 @@
 | **`O`** | **烤箱** | `P` | 装盘台 |
 | `V` | 出餐口 | `X` | 垃圾桶 |
 | `1` `2` | 1 号 / 2 号玩家出生点 | **`M` `n`** | **小餐车的第一格 / 第二格（成对出现）** |
+
+> 后来修规则时又加了字符 `=`：**静止的普通台面**（能放盘子、放食材，端着盘子也能对着它装盘），四张地图最下面一行、垃圾桶两侧都有几块。见 [`Polish-Log.md`](Polish-Log.md) 第 1 节。
 
 ---
 
@@ -244,6 +250,8 @@
 
 ### 8.1 界面变化
 
+> 下表是这一轮（界面美化之前）的界面。之后的界面重做（背景图、圆角按钮、纸卡订单、全中文文案）见 [`Polish-Log.md`](Polish-Log.md) 第 6、7 节。
+
 | 位置 | 变化 |
 |---|---|
 | 主菜单 | 标题两边放了厨师和汉堡图标；按钮改成 `Play (Solo / 2 Players Co-op)`、`LAN Multiplayer`、`Quit`；下面写着键位提示 |
@@ -269,6 +277,7 @@
   - `toasted_burger.png`：汉堡 + 火苗角标；
   - `toasted_deluxe.png`：汉堡 + 火苗 + 生菜 + 番茄四个角标。
   - 这 6 张不是手画的，是 `tools/make_food_icons.py`（Python + Pillow）合成的，脚本就在仓库里，想改角标位置、大小改那几个数字重跑一遍就行。
+- `Resources/ui/` 里的 **33 张** 界面贴图（主菜单 / 选关背景、九宫格按钮与面板、弹窗、关卡卡片、侧栏底板、9 种工位底座、地板与墙、进度条、光晕 / 高亮 / 光环 / 影子）是后来界面美化时**原创**的，由 `tools/make_ui_assets.py` 用 Python PIL 生成，不含第三方素材；详见 [`Polish-Log.md`](Polish-Log.md) 第 5 节。
 
 ### 8.3 怎么自己改图 / 换图（一步步来）
 
@@ -289,6 +298,7 @@
    python tools/make_food_icons.py
    ```
    它会读 `Resources/icons/` 里的 Twemoji 原图，写出 `Resources/food/` 里的 6 张合成图。
+5. **界面贴图想改颜色 / 圆角**：改 `tools/make_ui_assets.py`，再在仓库根目录运行 `python tools/make_ui_assets.py`，会重新生成 `Resources/ui/` 下的 33 张图（背景、九宫格按钮 / 面板、弹窗、关卡卡片、工位底座、地板、进度条等）。
 
 ---
 
@@ -375,6 +385,8 @@ bash tools/run_tests.sh
 | **enhancement（新）** | `tests/EnhancementTest.cpp` | 58 项全过 |
 | **net（新）** | `tests/NetTest.cpp` | 29 项全过 |
 
+> 界面美化 / 全中文化 / 规则修正之后又跑了一遍：逻辑测试（除 `net` 外 11 套）全部通过；`net` 套件在 Linux 沙盒里因缺 Windows 的 `ws2_32` 编译不过（在 Windows 上照常）。逐次记录见 [`Polish-Log.md`](Polish-Log.md) 第 8 节。
+
 `tests/EnhancementTest.cpp` 测了这些：
 
 - 地图 3、4 存在，各有两个出生点，取料箱都配了食材，有烤箱、芝士箱、动态餐车；
@@ -403,7 +415,7 @@ bash tools/run_tests.sh
 6. 客户端按回车：客户端显示 `Your hands are empty`（主机回传的操作结果）；
 7. 联机暂停：主机点 `Pause` → 主机和客户端同时弹出 `Paused` 暂停页；主机点 `Resume` → 两边同时回到游戏；客户端点 `Pause` → 主机也弹出暂停页；客户端点 `Resume` → 两边一起继续。
 
-截图都在 `docs/screenshots/` 里：
+截图都在 `docs/screenshots/` 里（下面都是界面美化之前的旧界面，英文提示；新界面需要在本机重新编译后运行查看）：
 
 | 文件 | 内容 |
 |---|---|
@@ -437,4 +449,21 @@ bash tools/run_tests.sh
 
 这次最终优化（联机、同屏双人、新地图/关卡、烤箱与芝士、动态餐车、连击、图标、测试和文档）是在 AI 编程助手（Claude）的协助下完成的。涉及的新增和修改文件就是上面第 9 节列的那些；使用的对话记录按要求随作业单独提交。
 
+之后的界面美化、全中文化与规则修正（记录见 [`Polish-Log.md`](Polish-Log.md)）同样由 AI 编程助手（Claude）协助完成：`Resources/ui/` 贴图与 `tools/make_ui_assets.py`、`Classes/Required/GameUi.cpp` 重写、`Classes/KitchenScene.cpp` 重做，以及 `StationManager` / `Kitchen` / `OrderSystem` / `GameSession` 里的规则修正。
+
 其余模块（B 的食材/工位/菜谱、C 的订单/流程/界面）的说明见 `docs/B-Cooking.md`、`docs/B-Serving-Update.md`、`docs/Integration-5.10.4.md`、`Interface/overcooked-C-interface-delivery.md`。
+
+---
+
+## 13. 后续一轮：界面美化、全中文化、规则修正
+
+这一轮不在本文档里展开，逐项记录（改前 / 改后对照、涉及文件、验证记录、本机还要做的事）都在 [`Polish-Log.md`](Polish-Log.md)。这里只列要点：
+
+| 事项 | 要点 |
+|---|---|
+| 规则修正：盘子与装盘 | 装盘台是不限量的盘子堆；普通台面（新地图字符 `=`）能放盘、装盘；端着盘子可以直接从切菜台 / 炉灶 / 烤箱 / 普通台面 / 食材箱装盘；小餐车的操作目标跟着车走 |
+| 规则修正：没有订单就结算 | 订单全部交完或全部过期后立刻结束本局（`OrderSystem::allOrdersFinished()`），不再空等倒计时 |
+| 全中文化 | 主菜单、选关、信息栏、暂停 / 结算弹窗、联机界面、工位名牌、拒绝原因、食物名、菜名、关卡名、窗口标题全部改成中文 |
+| 界面美化 | `Resources/ui/` 33 张原创贴图（`tools/make_ui_assets.py` 生成）；`KitchenScene.cpp` 换成贴图地板 / 墙 / 工位底座 + 中文名牌 + 厨师图 + 手持物 + 高亮 + 进度条 + 得分飘字；`GameUi.cpp` 整文件重写为背景图 + 圆角按钮 + 卡片 + 弹窗 |
+| 素材来源 | `Resources/ui/*.png` 为原创（PIL 生成）；`Resources/icons/*.png` 仍是 Twemoji（CC-BY 4.0，署名见 README 第十一节）；没有使用正版《胡闹厨房》的任何资源 |
+| 文档 | 新增 `docs/Polish-Log.md`；`README.md` 已同步成新的中文界面文案与新规则 |

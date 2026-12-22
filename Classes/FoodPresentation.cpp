@@ -8,33 +8,33 @@ FoodVisual GetFoodVisual(IngredientKind kind, CutState cut, HeatState heat) {
     case IngredientKind::Bun:
         // 面包胚在烤箱里烤过之后变成"烤面包"，烤过头变焦
         if (heat == HeatState::Burnt)
-            return {"Burnt Bun", "food/burnt_bun.png"};
+            return {"焦面包胚", "food/burnt_bun.png"};
         if (heat == HeatState::Cooked)
-            return {"Toasted Bun", "food/toasted_bun.png"};
-        return {"Bun", "food/bun.png"};
+            return {"烤面包胚", "food/toasted_bun.png"};
+        return {"面包胚", "food/bun.png"};
     case IngredientKind::Cheese:
-        return {"Cheese", "food/cheese.png"};
+        return {"芝士", "food/cheese.png"};
     case IngredientKind::Lettuce:
         if (cut == CutState::Chopped)
-            return {"Chopped Lettuce", "food/chopped_lettuce.png"};
-        return {"Lettuce", "food/lettuce.png"};
+            return {"切好的生菜", "food/chopped_lettuce.png"};
+        return {"生菜", "food/lettuce.png"};
     case IngredientKind::Tomato:
         if (cut == CutState::Chopped)
-            return {"Chopped Tomato", "food/chopped_tomato.png"};
-        return {"Tomato", "food/tomato.png"};
+            return {"切好的番茄", "food/chopped_tomato.png"};
+        return {"番茄", "food/tomato.png"};
     case IngredientKind::Patty:
         if (heat == HeatState::Burnt)
-            return {"Burnt Patty", "food/burnt_patty.png"};
+            return {"焦肉饼", "food/burnt_patty.png"};
         if (heat == HeatState::Cooked)
-            return {"Cooked Patty", "food/cooked_patty.png"};
-        return {"Patty", "food/patty.png"};
+            return {"煎熟的肉饼", "food/cooked_patty.png"};
+        return {"肉饼", "food/patty.png"};
     default:
         return {"", ""};
     }
 }
 
 FoodVisual GetFoodVisual(const ItemState& item) {
-    if (item.kind == ItemKind::Plate) return {"Plate", "food/plate.png"};
+    if (item.kind == ItemKind::Plate) return {"餐盘", "food/plate.png"};
     return GetFoodVisual(item.ingredient, item.cutState, item.heatState);
 }
 
@@ -52,7 +52,7 @@ const char* GetBurgerIcon(RecipeId id) {
 }
 
 std::string FormatBurgerOrder(const RecipeDef& recipe, int points) {
-    return recipe.name + (points >= 0 ? " +" : " ") + std::to_string(points);
+    return recipe.name + (points >= 0 ? " +" : " ") + std::to_string(points) + "分";
 }
 
 } // namespace overcooked
