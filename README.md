@@ -117,7 +117,7 @@ win32-build\bin\Overcooked\Debug\Overcooked.exe
 
 ### 3.1 分享给别人玩（打发布包）
 
-**不要直接把 `win32-buildbin\Overcooked\Debug\Overcooked.exe` 发给别人**：Debug 版依赖 Visual Studio 的**调试版**运行库，别人电脑上根本没有，会打不开；而且 exe 必须和 `Resources\`、几个 `.dll` 放在同一个文件夹里。
+**不要直接把 `win32-build\bin\Overcooked\Debug\Overcooked.exe` 发给别人**：Debug 版依赖 Visual Studio 的**调试版**运行库，别人电脑上根本没有，会打不开；而且 exe 必须和 `Resources\`、几个 `.dll` 放在同一个文件夹里。
 
 用打包脚本生成一个「解压就能玩」的发布包：
 
