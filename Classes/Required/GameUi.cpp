@@ -157,6 +157,7 @@ void AddFoodIcon(Node& parent, const char* path, float size, float x, float y) {
 struct Hud {
     Node* root = nullptr;
     Node* overlay = nullptr;
+    bool overlayIsResult = false;  // 当前弹窗是结算页（false 表示暂停页）
     Menu* pauseButton = nullptr;
     Label* stats = nullptr;
     Label* combo = nullptr;
@@ -264,6 +265,7 @@ struct Hud {
     void closeOverlay() {
         overlay->removeFromParent();
         overlay = nullptr;
+        overlayIsResult = false;
         pauseButton->setVisible(true);
     }
 };
@@ -429,6 +431,9 @@ public:
         }
         SetText(*hud_.stats, Seconds(state.remainingSeconds) + "   " +
                 std::to_string(state.score) + " / " + std::to_string(state.targetScore));
+        // 最后 10 秒时间变红，提醒玩家快结束了
+        hud_.stats->setColor(state.remainingSeconds <= 10.0 ? Color3B(255, 110, 110)
+                                                            : Color3B(255, 255, 255));
         if (state.comboCount >= 2) {
             SetText(*hud_.combo, "COMBO x" + std::to_string(state.comboCount));
         } else {
@@ -460,7 +465,8 @@ public:
         if (visible && !hud_.overlay && phase == RoundPhase::Running) {
             session.pause();
             openOverlay(nullptr);
-        } else if (!visible && hud_.overlay && phase == RoundPhase::Paused) {
+        } else if (!visible && hud_.overlay && !hud_.overlayIsResult &&
+                   phase != RoundPhase::Finished) {
             session.resume();
             hud_.closeOverlay();
             kitchen_->SetPaused(false);
@@ -468,7 +474,7 @@ public:
     }
 
     void showResult(const RoundResult& result, GameSession& session) override {
-        if (!kitchen_ || !hud_.root || hud_.overlay || &session != session_) {
+        if (!kitchen_ || !hud_.root || &session != session_) {
             return;
         }
         // 重开后旧局的结果不应盖住新厨房；同一局结果只弹一次。
@@ -477,6 +483,12 @@ public:
         }
         const auto state = session.snapshot();
         if (state.phase == RoundPhase::Finished && state.roundId == result.roundId) {
+            if (hud_.overlay && !hud_.overlayIsResult) {
+                hud_.closeOverlay();  // 暂停页让位给结算页
+            }
+            if (hud_.overlay) {
+                return;
+            }
             shownResultRound_ = result.roundId;
             openOverlay(&result);
         }
@@ -571,6 +583,22 @@ private:
             showActionFeedback(*outcome);
         }
         refreshHud(state);
+        // 联机时弹窗跟着主机快照走：
+        //   主机暂停了       -> 这边也弹出暂停页（不重复调 pause）
+        //   主机继续 / 重开了 -> 把暂停页收起来接着玩
+        //   新的一局开始了   -> 旧的结算页也收起来
+        if (kitchen_) {
+            if (state.phase == RoundPhase::Paused && !hud_.overlay) {
+                kitchen_->SetPaused(true);
+                openOverlay(nullptr);
+            } else if (state.phase == RoundPhase::Running && hud_.overlay) {
+                const bool staleResult = hud_.overlayIsResult && state.roundId != shownResultRound_;
+                if (!hud_.overlayIsResult || staleResult) {
+                    hud_.closeOverlay();
+                    kitchen_->SetPaused(false);
+                }
+            }
+        }
         RoundResult result;
         if (state.phase == RoundPhase::Finished && session_->tryGetResult(result)) {
             showResult(result, *session_);
@@ -584,6 +612,7 @@ private:
         const float x = size.width / 2;
         auto* panel = LayerColor::create(Color4B(11, 19, 31, 240), size.width, size.height);
         hud_.overlay = panel;
+        hud_.overlayIsResult = (result != nullptr);
         hud_.root->addChild(panel, 1);
         hud_.pauseButton->setVisible(false);
         if (result) {

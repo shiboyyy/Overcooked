@@ -475,9 +475,13 @@ void KitchenScene::update(float deltaSeconds) {
         return;
     }
     if (paused_) {
-        // 联机时暂停期间也要收发消息（主机要收到"继续"，客户端要收到新快照）
+        // 联机时暂停期间也要收发消息（主机要收到"继续"，客户端要收到新快照）。
+        // 还要把最新快照交给界面：主机恢复、重开或结束时，这边的弹窗要能自动关掉或切换。
         if (session_) {
             session_->advance(0.0);
+            if (observe_) {
+                observe_(0.0f, session_->snapshot(), nullptr);
+            }
         }
         return;
     }

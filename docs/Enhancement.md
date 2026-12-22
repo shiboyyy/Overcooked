@@ -101,11 +101,16 @@
 | `Interface/NetProtocol.h`、`Classes/NetProtocol.cpp` | 消息的编码 / 解码（快照、指令、操作结果、开局消息） |
 | `Interface/NetSession.h`、`Classes/NetSession.cpp` | `NetHostSession`（主机）和 `NetClientSession`（客户端），都实现 `GameSession` |
 
-### 2.4 联机目前的限制
+### 2.4 联机时的暂停 / 重开 / 继续
+
+- 任意一边点右上角的 `Pause` 都会让主机把对局暂停并广播出去，两边同时弹出暂停页（`Resume` / `Restart round` / `Level select`）。
+- 任意一边点 `Resume`，两边一起继续；点 `Restart round`，主机重开同一关，两边一起回到新的一局；点 `Level select`，客户端回主菜单（并通知主机断开），主机回到选关界面。
+- 实现：`GameUi::onFrame` 里按快照的对局阶段（`Paused` / `Running` / `Finished`）自动开 / 关弹窗；`KitchenScene::update` 在弹窗挡住时也会每帧把最新快照交给界面（轮询网络 + `observe_`），所以主机那边一恢复，客户端这边的暂停页会自动收起。
+
+### 2.5 联机目前的限制
 
 - 只支持 1 个主机 + 1 个客户端（2 人）；没有大厅、匹配、观战、多房间。
 - 没有断线重连：客户端掉线或主机关掉，客户端会回到主菜单。
-- 暂停 / 重开的联机请求协议已经写好并有测试（`tests/NetTest.cpp` 用回环验证了暂停、继续、重开、退出），但联机界面上还没放暂停 / 重开的按钮。
 - 没有加密和账号校验：只适合在信任的局域网里玩。
 
 ---
@@ -243,7 +248,8 @@
 |---|---|
 | 主菜单 | 标题两边放了厨师和汉堡图标；按钮改成 `Play (Solo / 2 Players Co-op)`、`LAN Multiplayer`、`Quit`；下面写着键位提示 |
 | 选关界面 | 顶部 `1 Player` / `2 Players (Co-op)` 切换；关卡卡片显示时长、目标分、地图号和前 3 道菜的图标 + 名字 |
-| 游戏内右侧栏 | 时间、分数、连击；当前订单（每道菜有图标、菜名、剩余秒数、需要的食材）；`P1`/`P2` 手持物（图标 + 名字） |
+| 游戏内右侧栏 | 时间、分数、连击（最后 10 秒时间数字变红提醒）；当前订单（每道菜有图标、菜名、剩余秒数、需要的食材）；`P1`/`P2` 手持物（图标 + 名字） |
+| 暂停 / 结算弹窗 | 联机时跟着主机快照自动弹出、自动收起：任意一边暂停两边同时出暂停页，恢复 / 重开两边一起继续 |
 | 游戏内左下 | 两行操作提示：`WASD Move | SPACE Use` 和 `Co-op P2: Arrows | ENTER` |
 | 地图上 | 每个工位一块彩色底板 + 图标 + 英文名（`Bun`、`Lettuce`、`Chop`、`Stove`、`Oven`、`Plate`、`Serve`、`Trash`、`Cart`……）；地板加了浅色格线 |
 | 角色 | 圆形色块（1 号蓝、2 号橙）+ 厨师头像（`chef1` / `chef2`）+ 目标工位高亮框（颜色跟着玩家走） |
@@ -325,8 +331,8 @@
 | `Interface/LevelConfig.h`、`Classes/Required/LevelConfig.cpp` | `playerCount` 字段（构造参数默认 1）；新增关卡 3（Oven Special）和 4（Grand Feast）；`IsValidLevel` 校验玩家数和出生点 |
 | `Interface/GameSession.h` | 加虚函数 `takePendingOutcome()`（联机客户端取主机回传的操作结果；本地对局没有） |
 | `Classes/Required/GameSession.cpp` | 连击窗口与奖励；按玩家号分移动槽；每帧把 elapsed 写给 PlayerManager；快照填 `comboCount` 和工位 `cell`；暂停/结束按玩家数清指令 |
-| `Interface/KitchenScene.h`、`Classes/KitchenScene.cpp` | `localPlayerMask` 参数；按快照画工位（含动态餐车，用签名判断避免每帧重画）；工位图标 + 名字；双人配色 + 厨师头像；每帧给本机控制的每个玩家收集命令；联机时取主机回传的结果 |
-| `Classes/Required/GameUi.cpp` | 新主菜单；选关 1P/2P 切换 + 关卡卡片带菜图；HUD 加连击和 P1/P2 手持；`LAN Multiplayer` 菜单、主机大厅、加入界面、客户端大厅；`stopKitchen` / `resetNetworkSessions` 拆开，避免联机时误销毁对局 |
+| `Interface/KitchenScene.h`、`Classes/KitchenScene.cpp` | `localPlayerMask` 参数；按快照画工位（含动态餐车，用签名判断避免每帧重画）；工位图标 + 名字；双人配色 + 厨师头像；每帧给本机控制的每个玩家收集命令；联机时取主机回传的结果；暂停弹窗挡住时也每帧把最新快照交给界面（联机暂停同步） |
+| `Classes/Required/GameUi.cpp` | 新主菜单；选关 1P/2P 切换 + 关卡卡片带菜图；HUD 加连击、P1/P2 手持、最后 10 秒变红；`LAN Multiplayer` 菜单、主机大厅、加入界面、客户端大厅；暂停/结算弹窗跟着快照自动开关（联机暂停同步）；`stopKitchen` / `resetNetworkSessions` 拆开，避免联机时误销毁对局 |
 | `tests/RecipeTest.cpp` | 菜谱数 4 → 7 |
 | `tests/FoodDeliveryTest.cpp` | 烤面包名字判断、新菜图标、食物图数量 13 → 18 |
 | `tests/test_kitchen_flow.cpp` | 连击分数、烤箱、按时间算动态工位（寻路时被餐车挡住会绕路） |
@@ -394,7 +400,8 @@ bash tools/run_tests.sh
 3. 主机进入选关界面（`docs/screenshots/level-select.png`），点第一关 `Training Kitchen`；
 4. 两边同时进入厨房（`docs/screenshots/kitchen.png` 主机视角，`docs/screenshots/lan-client.png` 客户端视角）；
 5. 客户端按住方向键右：2 号玩家往右走了一小段（右边紧挨着垃圾桶那一格，走到格子边界就被挡住了），主机和客户端画面里 2 号的新位置一模一样 —— 说明按键发到了主机、主机又把新位置同步回来了；
-6. 客户端按回车：客户端显示 `Your hands are empty`（主机回传的操作结果）。
+6. 客户端按回车：客户端显示 `Your hands are empty`（主机回传的操作结果）；
+7. 联机暂停：主机点 `Pause` → 主机和客户端同时弹出 `Paused` 暂停页；主机点 `Resume` → 两边同时回到游戏；客户端点 `Pause` → 主机也弹出暂停页；客户端点 `Resume` → 两边一起继续。
 
 截图都在 `docs/screenshots/` 里：
 
@@ -419,7 +426,6 @@ bash tools/run_tests.sh
 |---|---|---|
 | 联机只有 2 人 | 1 主机 + 1 客户端 | `NetHostSession` 里把 `client_` 改成数组、`playerCount` 改成 3 或 4 即可扩 |
 | 联机没有断线重连 | 掉线回主菜单 | 客户端重连后由主机重新发 `kStartLevel` + 快照 |
-| 联机暂停/重开按钮没接 | 协议和测试都有 `kPauseRequest` 等 | 在 HUD 的暂停菜单里判断 `clientSession_`，发对应消息 |
 | 小餐车跳格 | 换格是一帧内跳过去，不是滑动 | 在 `CellAt` 里把位置算成连续值（配合像素坐标插值） |
 | 如果人站在餐车要去的格子 | 会叠在一起，不会卡死 | 换格前检查那一格有没有人，有人就晚半拍再换 |
 | 没有音效 | —— | 用 `SimpleAudioEngine` 放 `Resources/` 里的音效，操作成功/失败/出餐/倒计时各一个 |
