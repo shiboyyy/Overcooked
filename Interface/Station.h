@@ -25,11 +25,12 @@ namespace overcooked
         kPlateStation,   // 装盘台
         kServingBin,     // 出餐口
         kTrash,          // 垃圾桶
-        kCounter         // 普通台面
+        kCounter,        // 普通台面
+        kOven            // 烤箱：把面包胚烤成焦香面包，烤久了会烤焦
     };
 
     // 工位枚举值总数，包含kNone
-    constexpr int kStationKindCount = 8;
+    constexpr int kStationKindCount = 9;
 
     // 获取工位类型对应的英文名称
     inline const char* StationKindName(StationKind kind)
@@ -59,6 +60,9 @@ namespace overcooked
 
             case StationKind::kCounter:
                 return "Counter";
+
+            case StationKind::kOven:
+                return "Oven";
 
             default:
                 return "Unknown";

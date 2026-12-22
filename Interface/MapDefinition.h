@@ -126,6 +126,27 @@ struct StationPlacement {
         return IsCrate() && providesIngredient != IngredientKind::None;
     }
 
+    // ---- 动态工位（会移动的工位）----
+    // 大部分工位固定不动。moves = true 的工位会在 cell 和 patrolCell 两格之间
+    // 来回移动：前半个周期在 cell，后半个周期在 patrolCell（一个来回共 movePeriod 秒）。
+    // 移动前后工位编号不变，放在上面的物品和加工进度跟着编号走。
+    // 位置完全由"本局已进行的秒数"算出来，所以本地、主机、联机客户端算出的位置一致。
+    bool moves = false;
+    GridPos patrolCell;          // 第二个位置（moves 为 true 时有效）
+    float movePeriod = 8.0f;     // 一个来回的秒数
+
+    // 第 elapsedSeconds 秒时这个工位在哪一格
+    GridPos CellAt(double elapsedSeconds) const {
+        if (!moves || movePeriod <= 0.0f) {
+            return cell;
+        }
+        double phase = std::fmod(elapsedSeconds, static_cast<double>(movePeriod));
+        if (phase < 0.0) {
+            phase += static_cast<double>(movePeriod);
+        }
+        return (phase < static_cast<double>(movePeriod) * 0.5) ? cell : patrolCell;
+    }
+
     // 说明：朝向目前只影响画面表现。交互判定按"上下左右四邻"算，
     //       不做严格朝向限制——否则玩家会被迫绕来绕去，手感很差。
     //       如果以后想改成严格朝向，只要在 KitchenScene 的判定里加一个
@@ -174,6 +195,16 @@ struct MapDefinition {
         return nullptr;
     }
 
+    // 找第 elapsedSeconds 秒时占着这一格的工位（动态工位按当时的位置算）。
+    const StationPlacement* FindStationAt(GridPos cell, double elapsedSeconds) const {
+        for (const StationPlacement& station : stations) {
+            if (station.CellAt(elapsedSeconds) == cell) {
+                return &station;
+            }
+        }
+        return nullptr;
+    }
+
     // 按工位编号找。没有就返回 nullptr。
     const StationPlacement* FindStationById(StationId id) const {
         for (const StationPlacement& station : stations) {
@@ -215,6 +246,17 @@ struct MapDefinition {
             return false;
         }
         return FindStationAt(GridPos(col, row)) == nullptr;
+    }
+
+    // 同上，但动态工位按第 elapsedSeconds 秒时的位置判断
+    bool IsWalkable(int col, int row, double elapsedSeconds) const {
+        if (!IsInside(col, row)) {
+            return false;
+        }
+        if (TileAt(col, row) != TileKind::kFloor) {
+            return false;
+        }
+        return FindStationAt(GridPos(col, row), elapsedSeconds) == nullptr;
     }
 
     // ------- 格子 <-> 像素 换算（规则见文件开头的注释）-------

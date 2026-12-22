@@ -1,4 +1,4 @@
-/**
+﻿/**
  * 文件名称：ItemManager.cpp
  * 文件功能：实现物品管理模块的具体功能。
  * 包括物品编号分配、物品创建与删除、
@@ -33,11 +33,12 @@ namespace overcooked
     ItemId ItemManager::CreateIngredient(
         IngredientKind ingredient)
     {
-        // 检查食材类型是否合法
+        // 检查食材类型是否合法（新增芝士）
         if (ingredient != IngredientKind::Bun &&
             ingredient != IngredientKind::Lettuce &&
             ingredient != IngredientKind::Tomato &&
-            ingredient != IngredientKind::Patty)
+            ingredient != IngredientKind::Patty &&
+            ingredient != IngredientKind::Cheese)
         {
             return kNoItem;
         }
@@ -251,8 +252,9 @@ namespace overcooked
             return result;
         }
 
-        // 只有肉饼可以加热
-        if (item.ingredient != IngredientKind::Patty)
+        // 肉饼在炉灶上煎熟，面包胚在烤箱里烤香；其他食材不能加热
+        if (item.ingredient != IngredientKind::Patty &&
+            item.ingredient != IngredientKind::Bun)
         {
             result.actionReason =
                 ActionDenialReason::kWrongIngredient;
@@ -310,7 +312,9 @@ namespace overcooked
             return result;
         }
 
-        if (item.ingredient != IngredientKind::Patty)
+        // 炉灶上的肉饼、烤箱里的面包胚都会烧焦
+        if (item.ingredient != IngredientKind::Patty &&
+            item.ingredient != IngredientKind::Bun)
         {
             result.actionReason =
                 ActionDenialReason::kWrongIngredient;
@@ -324,7 +328,7 @@ namespace overcooked
             return result;
         }
 
-        // 必须先煎熟，才能进入烧焦状态
+        // 必须先煎熟/烤好，才能进入烧焦状态
         if (item.heatState != HeatState::Cooked)
         {
             result.actionReason =
@@ -369,6 +373,9 @@ namespace overcooked
 
             case IngredientKind::Patty:
                 return item->heatState == HeatState::Cooked;
+
+            case IngredientKind::Cheese:
+                return true;
 
             default:
                 return false;

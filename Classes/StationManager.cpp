@@ -2,22 +2,23 @@
  * 文件名称：StationManager.cpp
  * 文件功能：实现工位管理类的具体功能。
  * 根据地图配置初始化工位，管理工位运行状态，
- * 提供工位查询、食材箱配置及状态重置等操作，
- * 为后续食材加工和工位交互提供基础支持。
+ * 实现食材供应、物品转移、加工计时、装盘、丢弃及出餐检查，
+ * 为玩家交互和游戏对局提供工位操作支持。
  */
 
 #include "StationManager.h"
 #include "Recipe.h"
-#include <algorithm>
 #include <cmath>
 
-namespace overcooked 
+namespace overcooked
 {
-    
-    // 食材加工时间，单位为秒
+
+    // 食材加工时间，单位为秒；烧焦时间从开始加热计算
     const float StationManager::kChopTime = 3.0f;
     const float StationManager::kCookTime = 5.0f;
     const float StationManager::kBurnTime = 10.0f;
+    const float StationManager::kOvenTime = 4.0f;
+    const float StationManager::kOvenBurnTime = 9.0f;
 
     // 根据地图初始化所有工位
     bool StationManager::Initialize(const MapDefinition& map)
@@ -55,8 +56,6 @@ namespace overcooked
 
             state.id = placement.id;
             state.kind = placement.kind;
-            // 地图上配置了取料点的食材（StationPlacement::providesIngredient），
-            // 开局直接采用；其他工位这个字段是 IngredientKind::None。
             state.supplyIngredient = placement.providesIngredient;
             state.itemId = kNoItem;
             state.processState = StationProcessState::Idle;
@@ -147,11 +146,12 @@ namespace overcooked
             return result;
         }
 
-        // 检查食材类型是否合法
+        // 检查食材类型是否合法（新增芝士）
         if (ingredient != IngredientKind::Bun &&
             ingredient != IngredientKind::Lettuce &&
             ingredient != IngredientKind::Tomato &&
-            ingredient != IngredientKind::Patty)
+            ingredient != IngredientKind::Patty &&
+            ingredient != IngredientKind::Cheese)
         {
             result.actionReason =
                 ActionDenialReason::kWrongIngredient;
@@ -182,7 +182,7 @@ namespace overcooked
     }
 
     // 从食材箱获取食材
-    ActionResult StationManager::SupplyIngredient(StationId id,ItemManager& itemManager,ItemId& heldItem)
+    ActionResult StationManager::SupplyIngredient(StationId id, ItemManager& itemManager, ItemId& heldItem)
     {
         ActionResult result;
 
@@ -222,7 +222,7 @@ namespace overcooked
         // 检查物品是否创建成功
         if (newItem == kNoItem)
         {
-            result.actionReason =  ActionDenialReason::kItemLimitReached;
+            result.actionReason = ActionDenialReason::kItemLimitReached;
             return result;
         }
 
@@ -235,7 +235,7 @@ namespace overcooked
     }
 
     // 从装盘台获取空餐盘
-    ActionResult StationManager::SupplyPlate(StationId id,ItemManager& itemManager,ItemId& heldItem)
+    ActionResult StationManager::SupplyPlate(StationId id, ItemManager& itemManager, ItemId& heldItem)
     {
         ActionResult result;
 
@@ -288,7 +288,7 @@ namespace overcooked
     }
 
     // 将玩家持有的物品放置到指定工位
-    ActionResult StationManager::PlaceItem(StationId id,ItemManager& itemManager,ItemId& heldItem)
+    ActionResult StationManager::PlaceItem(StationId id, ItemManager& itemManager, ItemId& heldItem)
     {
         ActionResult result;
 
@@ -394,6 +394,24 @@ namespace overcooked
                 break;
             }
 
+            // 烤箱只允许放置面包胚
+            case StationKind::kOven:
+            {
+                if (item->kind != ItemKind::Ingredient)
+                {
+                    result.actionReason = ActionDenialReason::kWrongItem;
+                    return result;
+                }
+
+                if (item->ingredient != IngredientKind::Bun)
+                {
+                    result.actionReason = ActionDenialReason::kWrongIngredient;
+                    return result;
+                }
+
+                break;
+            }
+
             // 装盘台只允许直接放置餐盘
             case StationKind::kPlateStation:
             {
@@ -448,6 +466,25 @@ namespace overcooked
             }
         }
 
+        // 根据面包胚当前状态设置烤箱加工状态
+        if (station->kind == StationKind::kOven)
+        {
+            if (item->heatState == HeatState::Unheated)
+            {
+                station->processState = StationProcessState::Processing;
+            }
+            else if (item->heatState == HeatState::Cooked)
+            {
+                station->elapsedTime = kOvenTime;
+                station->processState = StationProcessState::Finished;
+            }
+            else if (item->heatState == HeatState::Burnt)
+            {
+                station->elapsedTime = kOvenBurnTime;
+                station->processState = StationProcessState::Burnt;
+            }
+        }
+
         // 清空玩家手持物品
         heldItem = kNoItem;
 
@@ -456,7 +493,7 @@ namespace overcooked
     }
 
     // 从指定工位取回物品
-    ActionResult StationManager::TakeItem(StationId id,ItemManager& itemManager,ItemId& heldItem)
+    ActionResult StationManager::TakeItem(StationId id, ItemManager& itemManager, ItemId& heldItem)
     {
         ActionResult result;
 
@@ -476,6 +513,7 @@ namespace overcooked
             case StationKind::kCuttingBoard:
             case StationKind::kStove:
             case StationKind::kPlateStation:
+            case StationKind::kOven:
                 break;
 
             default:
@@ -520,7 +558,7 @@ namespace overcooked
     }
 
     // 开始切配食材
-    ActionResult StationManager::StartChopping(StationId id,ItemManager& itemManager)
+    ActionResult StationManager::StartChopping(StationId id, ItemManager& itemManager)
     {
         ActionResult result;
 
@@ -650,6 +688,23 @@ namespace overcooked
             }
         }
 
+        // 烤箱进度：烤香前按 kOvenTime 计算，烤香后按到烤焦的比例计算
+        else if (station->kind == StationKind::kOven)
+        {
+            if (station->processState == StationProcessState::Processing)
+            {
+                progress = station->elapsedTime / kOvenTime;
+            }
+            else if (station->processState == StationProcessState::Finished)
+            {
+                progress = (station->elapsedTime - kOvenTime) / (kOvenBurnTime - kOvenTime);
+            }
+            else if (station->processState == StationProcessState::Burnt)
+            {
+                progress = 1.0f;
+            }
+        }
+
         // 将进度限制在0~1之间
         if (progress < 0.0f)
         {
@@ -666,7 +721,7 @@ namespace overcooked
 
 
     // 更新所有工位的加工状态
-    void StationManager::Update(float deltaTime,ItemManager& itemManager)
+    void StationManager::Update(float deltaTime, ItemManager& itemManager)
     {
         // 忽略无效的时间参数
         if (!std::isfinite(deltaTime) || deltaTime <= 0.0f)
@@ -685,6 +740,15 @@ namespace overcooked
                 continue;
             }
 
+            // 清除已被物品管理器删除的物品记录
+            if (!itemManager.HasItem(station.itemId))
+            {
+                station.itemId = kNoItem;
+                station.elapsedTime = 0.0f;
+                station.processState = StationProcessState::Idle;
+                continue;
+            }
+
             // 根据工位类型执行对应的加工逻辑
             switch (station.kind)
             {
@@ -696,6 +760,10 @@ namespace overcooked
                     UpdateStove(station, deltaTime, itemManager);
                     break;
 
+                case StationKind::kOven:
+                    UpdateOven(station, deltaTime, itemManager);
+                    break;
+
                 default:
                     break;
             }
@@ -703,10 +771,10 @@ namespace overcooked
     }
 
     // 更新切菜台加工状态
-    void StationManager::UpdateCuttingBoard(StationState& station,float deltaTime,ItemManager& itemManager)
+    void StationManager::UpdateCuttingBoard(StationState& station, float deltaTime, ItemManager& itemManager)
     {
         // 只更新正在加工的切菜台
-        if (station.processState !=StationProcessState::Processing)
+        if (station.processState != StationProcessState::Processing)
         {
             return;
         }
@@ -749,7 +817,7 @@ namespace overcooked
     }
 
     // 更新炉灶加热状态
-    void StationManager::UpdateStove(StationState& station,float deltaTime,ItemManager& itemManager)
+    void StationManager::UpdateStove(StationState& station, float deltaTime, ItemManager& itemManager)
     {
         // 只有正在加热或已经煎熟的肉饼需要继续计时
         if (station.processState !=
@@ -818,8 +886,65 @@ namespace overcooked
         }
     }
 
+    // 更新烤箱加工状态：先烤香，再烤焦
+    void StationManager::UpdateOven(StationState& station, float deltaTime, ItemManager& itemManager)
+    {
+        // 只有正在烤或已经烤香的面包胚需要继续计时
+        if (station.processState != StationProcessState::Processing &&
+            station.processState != StationProcessState::Finished)
+        {
+            return;
+        }
+
+        const ItemState* item = itemManager.GetItem(station.itemId);
+
+        if (item == nullptr)
+        {
+            station.elapsedTime = 0.0f;
+            station.processState = StationProcessState::Idle;
+            return;
+        }
+
+        station.elapsedTime += deltaTime;
+
+        // 第一阶段：把生面包胚烤香
+        if (item->heatState == HeatState::Unheated && station.elapsedTime >= kOvenTime)
+        {
+            ActionResult result = itemManager.CookIngredient(station.itemId);
+
+            if (!result.success)
+            {
+                station.elapsedTime = 0.0f;
+                station.processState = StationProcessState::Idle;
+                return;
+            }
+
+            station.processState = StationProcessState::Finished;
+        }
+
+        item = itemManager.GetItem(station.itemId);
+
+        // 第二阶段：烤过头变焦
+        if (item != nullptr &&
+            item->heatState == HeatState::Cooked &&
+            station.elapsedTime >= kOvenBurnTime)
+        {
+            ActionResult result = itemManager.BurnIngredient(station.itemId);
+
+            if (!result.success)
+            {
+                station.elapsedTime = kOvenTime;
+                station.processState = StationProcessState::Finished;
+                return;
+            }
+
+            station.elapsedTime = kOvenBurnTime;
+            station.processState = StationProcessState::Burnt;
+        }
+    }
+
     // 丢弃玩家手持物品
-    ActionResult StationManager::DiscardItem(StationId id,ItemManager& itemManager,ItemId& heldItem)
+    ActionResult StationManager::DiscardItem(StationId id, ItemManager& itemManager, ItemId& heldItem)
     {
         ActionResult result;
 
@@ -880,7 +1005,7 @@ namespace overcooked
     }
 
     // 将手持食材加入装盘台上的餐盘
-    ActionResult StationManager::AssembleDish(StationId id,ItemManager& itemManager,ItemId& heldItem)
+    ActionResult StationManager::AssembleDish(StationId id, ItemManager& itemManager, ItemId& heldItem)
     {
         ActionResult result;
 
@@ -925,7 +1050,7 @@ namespace overcooked
         }
 
         // 调用物品管理模块执行装盘
-        result = itemManager.AddIngredientToPlate(station->itemId,heldItem);
+        result = itemManager.AddIngredientToPlate(station->itemId, heldItem);
 
         // 只有装盘成功才清空玩家手持槽
         if (result.success)
@@ -944,6 +1069,9 @@ namespace overcooked
         DishInfo& dish) const
     {
         ActionResult result;
+
+        // 防止检查失败时保留上一次的菜品信息
+        dish = DishInfo();
 
         const StationState* station = GetStation(id);
 

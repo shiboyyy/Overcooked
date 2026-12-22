@@ -70,6 +70,11 @@ public:
 
     const MapDefinition* GetMap() const { return map_; }
 
+    // 当前这局已经进行了多少秒。会移动的工位（动态工位）按这个时间算位置。
+    // C 的 GameSession 每帧推进前调用；不调用就按第 0 秒算。
+    void SetElapsedSeconds(double seconds) { elapsedSeconds_ = seconds; }
+    double GetElapsedSeconds() const { return elapsedSeconds_; }
+
     // ---------------------------------------------------------------------------
     // 四、手持槽的写入口（B 拿放成功、C 出餐成功时调用）
     //
@@ -103,7 +108,11 @@ private:
     // 重新算"面前是哪个工位"
     void RefreshTarget(PlayerState& state);
 
+    // 这一格现在能不能走：地图内 + 地板 + 当前没有工位（动态工位按当前时间算）
+    bool IsCellWalkable(int col, int row) const;
+
     const MapDefinition* map_ = nullptr;
+    double elapsedSeconds_ = 0.0;  // 本局已经过的秒数，用来算动态工位的位置
     std::vector<PlayerState> players_;
 };
 

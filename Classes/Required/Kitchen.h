@@ -19,7 +19,7 @@ public:
 
 private:
     ActionResult transfer(const StationState& station, ItemId& held);
-    CommandOutcome deliver(StationId station, ItemId plate, OrderSystem& orders);
+    CommandOutcome deliver(StationId station, ItemId& plate, OrderSystem& orders);
     void copyItem(ItemId id, GameSnapshot& state) const;
 
     StationManager stations_;

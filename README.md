@@ -1,249 +1,409 @@
 # Overcooked · 胡闹厨房
 
 Cocos2d-x 4.0 + C++ 实现的俯视角限时厨房游戏，程序设计范式期末小组项目（选题二「限时餐厅」）。
+两位厨师在一间小厨房里分工：拿菜、切菜、煎肉、烤面包、装盘、出餐，在倒计时结束前攒够目标分。支持**单人**、**同屏双人**和**局域网联机**。
 
-本文分两部分：
+![厨房画面](docs/screenshots/kitchen.png)
 
-- **[第一部分 · 给队友](#第一部分--给队友协作说明)**：现在做到哪、每个文件干什么、接下来接哪里。大白话，只陈述事实。
-- **[第二部分 · 项目说明](#第二部分--项目说明)**：面向验收与外部读者的技术说明。
+## 目录
+
+- [一、玩法速览](#一玩法速览)
+- [二、操作方式](#二操作方式)
+- [三、构建与运行](#三构建与运行)
+- [四、关卡与地图](#四关卡与地图)
+- [五、工位、食材与菜谱](#五工位食材与菜谱)
+- [六、规则与关键设计](#六规则与关键设计)
+- [七、局域网联机](#七局域网联机)
+- [八、目录结构](#八目录结构)
+- [九、模块分工与文档](#九模块分工与文档)
+- [十、测试](#十测试)
+- [十一、图标与素材来源](#十一图标与素材来源)
+- [十二、本次优化改动一览](#十二本次优化改动一览)
+- [十三、AI 辅助说明](#十三ai-辅助说明)
+- [参考](#参考)
 
 ---
 
-# 第一部分 · 给队友（协作说明）
+## 一、玩法速览
 
-## 1. 现在到哪一步了
+1. 在**取料箱**拿食材：面包胚、生菜、番茄、肉饼、芝士。
+2. 加工：
+   - **砧板**：生菜、番茄放上去自动切，3 秒切好（切好的才能装盘）；切的过程中拿不走，要等它切完。
+   - **炉灶**：肉饼放上去自动煎，5 秒煎熟；一直不管它，从下锅算起 10 秒会烧焦（烧焦的只能扔）。
+   - **烤箱**：面包胚放上去自动烤，4 秒烤香；从放进去算起 9 秒烤焦。
+   - **芝士**不用加工，拿出来就能直接装盘。
+3. 在**装盘台**空手按交互拿一个空盘，再按一次把空盘放到装盘台上（菜是装在「放在台子上的盘」里的）。然后手里拿着做好的食材对着装盘台按交互，就把食材装进盘里；装齐一道菜要的所有配料就成菜了。
+4. 空手对着装盘台按交互把盘子拿回手里，再拿到**出餐口**按交互交付：和当前某张订单对得上就得分，盘子和食材一起被收走（手变空）；对不上、没做完或者订单超时都不收。
+5. 订单在右侧栏：每单写着菜名、几分、还剩多少秒（从出单开始倒计时），下面列着要哪些食材。时间到了没交就作废。
+6. **连续出餐奖励**：30 秒内连着交单，从第 2 单起额外加分（第 2 连 +5、第 3 连 +10、第 4 连 +15、第 5 连起 +20）。
+7. 倒计时最后 10 秒数字会变红提醒；归零 → 结算：分数达到目标分就 `Target reached!`，可以 `Play again` 或回选关界面。
+8. 按右侧栏底部的 `Pause` 可以暂停（`Resume` / `Restart round` / `Level select`）。
 
-| 模块 | 状态 |
+想扔东西：拿着东西对着**垃圾桶**按交互。
+
+---
+
+## 二、操作方式
+
+### 2.1 键位
+
+| 玩家 | 移动 | 交互（拿 / 放 / 切 / 装盘 / 出餐） |
+|---|---|---|
+| 1 号（蓝色） | `W` `A` `S` `D` | `空格` |
+| 2 号（橙色） | `↑` `↓` `←` `→` | `回车` |
+
+- 交互是「按一下算一次」，按住不会连发。
+- 移动是按住一直走；斜着走速度不会变快。
+- 单人和同屏双人都是这两个键位；同屏双人在选关界面顶部点 `2 Players (Co-op)` 切换。
+- 屏幕左下角也会写着键位提示，右侧栏分别显示 `P1`、`P2` 手里拿着什么。
+
+### 2.2 主菜单
+
+| 按钮 | 作用 |
 |---|---|
-| 公共接口层（编号、玩家、地图、工位类型） | 已完成，在 `develop` 上 |
-| 角色移动、墙体与工位碰撞、交互判定、厨房场景 | 已完成 |
-| 单元测试（不用引擎、不用窗口就能跑） | 已完成，36 项全过 |
-| 食材、加工工位、菜谱 | 还没有 |
-| 订单、计分、关卡流程、界面 | 只有头文件声明，实现还没有 |
+| `Play (Solo / 2 Players Co-op)` | 进选关界面（单人 / 同屏双人） |
+| `LAN Multiplayer` | 进局域网联机菜单（开房间 / 加入） |
+| `Quit` | 退出游戏 |
 
-现在启动程序，能看到的画面是：厨房地图画出来了，蓝色圆是人，WASD 能走，撞墙和撞工位走不过去，站在工位旁边会出黄色方框（表示这个工位现在能操作）。左上角一行小字显示当前格子、目标工位、手里拿的东西，是调试用的。
+### 2.3 选关界面
 
-还不能做的：捡东西、切、煮、装盘、交单、算分。
+- 顶部 `1 Player` / `2 Players (Co-op)` 切换模式，黄色小字显示当前模式。
+- 4 张关卡卡片：关卡名、时长 | 目标分 | 地图号、这一关头 3 道菜的图标和名字。
+- 点卡片开局；`Back` 回主菜单。
 
-## 2. 每个文件是干什么的
+### 2.4 局域网联机（两个人两台电脑）
 
-### `Interface/` —— 放"类型和声明"，不写实现
+1. 两台电脑连**同一个局域网**。
+2. 两台都打开游戏，主菜单点 `LAN Multiplayer`：
+   - **主机**点 `Host a game (you are Player 1)`，屏幕会显示本机 IP 和端口 `27420`；
+   - **客户端**点 `Join a game (you are Player 2)`，用键盘把默认的 `127.0.0.1` 改成主机的 IP（数字键输入数字、`.` 输入点、`Backspace` 删除、`Enter` 或点 `Connect` 连接）。
+3. 客户端显示 `Connected! Waiting for the host to choose a kitchen...`；主机会自动进入选关界面，主机点一张关卡卡片，两边同时进厨房（固定 2 人）。
+4. 主机控 1 号（`WASD` + `空格`），客户端控 2 号（`方向键` + `回车`）。
+5. **一台电脑自己试**：开两个游戏窗口，一个当主机，另一个 `Join a game` 后直接 `Connect`（`127.0.0.1` 就是本机）。
 
-| 文件 | 大白话 |
-|---|---|
-| `Ids.h` | 给各种东西发身份证号：玩家几号、地图几号、工位几号、物品几号。所有号都是整数，**0 一律表示"没有"**，空手就是 0。 |
-| `Station.h` | 工位有哪几种：取料口、砧板、炉灶、装盘台、出餐口、垃圾桶。目前只有"类型"这一层。 |
-| `MapDefinition.h` | 一张地图长什么样：多大、哪格是墙、哪格有工位、人从哪出生；还有"第几格"和"屏幕坐标"怎么换算。 |
-| `PlayerTypes.h` | 玩家相关的三个东西：想干什么（按键）、现在什么样（位置/朝向/手上拿的）、以及操作不了时的原因（太远、空手、手上有东西……）。 |
-| `PlayerManager.h` | 管理所有玩家：出生点复位、每帧移动、手上的东西读写、判断能不能操作某个工位。 |
-| `InputMapper.h` | 把键盘按键翻译成"玩家想干什么"。移动是按住一直有效，交互是按一下只算一次。 |
-| `KitchenScene.h` | 厨房这个画面本身。给外面留了四个入口：建场景、挂界面、暂停、读玩家状态。 |
-| `GameSession.h` `OrderSystem.h` `GameUi.h` `GameSnapshot.h` `OrderTypes.h` `LevelConfig.h` | 订单、对局流程、界面的接口声明。 |
-| `OvercookedInterfaces.h` | 总入口，把上面这些汇总 include 一遍，方便一次引入。 |
+联机的原理、消息格式和限制见 [第七节](#七局域网联机) 和 `docs/Enhancement.md`。
 
-### `Classes/` —— 真正干活的代码
+---
 
-| 文件 | 大白话 |
-|---|---|
-| `MapDefinition.cpp` | 两张地图的原始数据，用字符画写的（`#` 墙、`B` 砧板、`1` 出生点……），改布局就改字符。 |
-| `PlayerManager.cpp` | 移动、撞墙、朝向、算"旁边是哪个工位"、手上东西的存取。 |
-| `InputMapper.cpp` | 键位表和按键状态。 |
-| `KitchenScene.cpp` | 画地图、画人、画高亮框，每帧驱动一次更新。 |
-| `AppDelegate.cpp` `HelloWorldScene.cpp` | 程序入口和启动场景。**注意 `HelloWorldScene.cpp` 里的 `createScene()` 目前被临时改成直接进厨房**，是为了调试，做菜单时替换掉即可，不影响别的文件。 |
+## 三、构建与运行
 
-### `tests/` —— 单元测试
+**环境**：Visual Studio（2022 或 2026，安装「使用 C++ 的桌面开发」）、CMake（开发机用 VS 2026 自带的 CMake 4.3）、Python 3、Cocos2d-x 4.0 完整包。
 
-`test_player_manager.cpp` 测的是移动、碰撞、交互判定、手上只能拿一件这几条规则。
-`stub/cocos2d.h` 是个只有 `Vec2` 的假引擎，所以跑测试**不需要装引擎、不需要开窗口**。
-怎么跑写在 `tests/README.md` 里，几十毫秒跑完。
+**引擎要自己放**，仓库里不带：把 Cocos2d-x 4.0 完整包中同时包含 `cocos`、`external`、`cmake` 与 `CMakeLists.txt` 的那一层目录整个复制到项目根目录，改名 `cocos2d`（体积约 660 MB，已经在 `.gitignore` 里，不提交）。
 
-## 3. 在自己电脑上跑起来
-
-需要：Visual Studio（2022 或 2026，装 C++ 桌面开发）、CMake、Python 3、Cocos2d-x 4.0 完整包。
-
-**引擎要自己放**，仓库里不带。把 cocos2d-x 4.0 完整包里含 `cocos`、`external`、`cmake` 的那一层整个复制到项目根目录，改名 `cocos2d`。
-
-然后三条命令：
+**配置 + 编译**（两条命令，在项目根目录执行）：
 
 ```cmd
-git clone -b develop https://github.com/shiboyyy/Overcooked.git
-cd Overcooked
-
 cmake -S . -B win32-build -G "Visual Studio 18 2026" -A Win32 ^
       -DPYTHON_COMMAND="<你电脑上 python.exe 的完整路径>"
 
 cmake --build win32-build --config Debug --target Overcooked --parallel 8
 ```
 
-运行：
+- 用的是 VS 2022 的话，生成器改成 `"Visual Studio 17 2022"`。
+- `-DPYTHON_COMMAND` 是给引擎的资源同步脚本用的，不填会在资源同步那一步中断。
+- 编译产物：`win32-build\bin\Overcooked\Debug\Overcooked.exe`。
+
+**运行**：双击 `win32-build\bin\Overcooked\Debug\Overcooked.exe`，或在命令行里：
 
 ```cmd
-cd win32-build\bin\Overcooked\Debug
-Overcooked.exe
-```
-
-几处容易卡住的地方：
-
-- `-G` 后面的名字要和本机 VS 版本对上。VS2022 是 `"Visual Studio 17 2022"`，VS2026 是 `"Visual Studio 18 2026"`。不确定就跑 `cmake --help`，看最下面 Generators 列表。
-- `-DPYTHON_COMMAND` 不能省，省了会在同步资源那一步报 `'PYTHON_COMMAND-NOTFOUND'`。路径用 `where python` 查。
-- 引擎文件夹别多套一层（`cocos2d\cocos2d-x-4.0\cocos\` 是错的）。
-- 新增或删了 `.cpp`、`.h`，要把 cmake 配置那条命令重跑一遍，否则新文件不参与编译。
-
-## 4. 已经定下来的几条约定
-
-这些是全组共用的，写代码时按这个来就不会对不上。
-
-1. **命名空间统一 `overcooked`。**
-2. **编号从 1 开始，0 表示"没有"。** 空手 `kNoItem`，没有目标 `kNoStation`。
-3. **`StationKind` 只有一份**，在 `Interface/Station.h`。地图里引用它，不要再定义第二份——两份枚举比较永远不会相等。
-4. **格子坐标** `(col, row)`，左上角 `(0,0)`，col 往右、row 往下。换成屏幕坐标要翻转行号：`pixelX = (col+0.5)*64`，`pixelY = (rows-row-0.5)*64`。不翻转地图会上下颠倒。
-5. **时间单位是秒**，浮点。加工、订单、关卡用同一份时间推进，暂停时一起停。
-6. **同一个物品只有一个编号**，手上和工位上引用的是同一个 `ItemId`，不各存一份副本。
-7. **源文件统一 UTF-8（带 BOM）**，MSVC 已经加了 `/utf-8`。注释写中文，界面上暂时是英文，等文案统一放资源文件再换。
-
-## 5. 接下来可以从哪儿接
-
-下面这些是还没接的部分，写在这里只是说明位置和入口，具体怎么做按各自模块设计。
-
-**交互动作目前只到"交出去"这一步。** 现在按空格，`KitchenScene::SubmitInteract()` 会算出"哪个玩家、哪个工位、手上是什么"，然后打印一行日志。真正的拿放和加工判断要在这里接上工位的行为，也就是 `Interface/Station.h` 里那个类型的操作入口。
-
-**工位目前只有"类型"，没有"状态"。** `Station.h` 里现在只有 `StationKind` 一个枚举，占用情况和加工进度、剩下的加工状态都还没定义。工位类型、状态、操作入口是同一份定义扩出来的，扩充时直接改这个文件。
-
-**厨房场景给外面留了四个入口**，都在 `KitchenScene.h`：`createWithMap(地图编号)` 建场景、`attachHud(节点)` 把订单栏之类挂进来、`SetPaused(真假)` 暂停、`GetPlayers()` 读玩家状态。界面和流程按这几个入口接。
-
-**玩家的状态是只读的。** `PlayerManager` 里能改的只有手持槽和复位，其他都是只读查询。要加新的修改入口，加在 `PlayerManager` 上，不要在别处直接改 `PlayerState`，否则手上和台面会出现两份同一个物品。
-
-**地图目前两张**，都在 `MapDefinition.cpp`，加图就照现有格式在后面补一段，字符含义在文件开头注释里。
-
-## 6. 分支和提交
-
-当前远程分支：
-
-| 分支 | 状态 |
-|---|---|
-| `develop` | 公共分支，接口和已有实现都在这里 |
-| `main` | 稳定版，落后于 `develop`，验收前再合 |
-| `feature/player-map` | 角色与地图，已合入 `develop` |
-| `feature/cooking` | 食材与烹饪 |
-| `feature/order-game` | 订单与流程，接口已合入 `develop` |
-
-新增工作从 `develop` 拉，做完在 GitHub 上建 Pull Request，**目标分支选 `develop`**（默认是 `main`，注意别点错）。
-
-```cmd
-git switch develop
-git pull
-git switch -c feature/你的模块
-```
-
-GitHub 在国内经常连不上，git 又默认不走代理，可以临时指定：
-
-```cmd
-git -c http.proxy=http://127.0.0.1:7897 -c https.proxy=http://127.0.0.1:7897 pull
-```
-
-端口号看自己代理软件里的设置。
-
----
-
-# 第二部分 · 项目说明
-
-## 1. 概述
-
-本项目是一款实时协作烹饪游戏：玩家在俯视角厨房中移动，从取料口获取食材，经切配、加热等工序加工后装盘，按顾客订单在限时内交付得分。目标是在关卡倒计时结束前达到目标分数。
-
-**技术栈**：C++11、Cocos2d-x 4.0、CMake、Visual Studio 2022/2026。
-
-## 2. 架构
-
-代码按「接口层 / 实现层 / 测试」三层组织，接口层只包含类型定义与函数声明，实现层不含对外类型声明，两者通过 CMake 的 include 路径关联。
-
-```
-Interface/   公共接口：编号、数据结构、类声明，供各模块共同引用
-Classes/     实现：地图数据、玩家逻辑、输入映射、场景渲染
-tests/       单元测试：可在无图形环境、无引擎的情况下运行
-```
-
-模块之间遵循读写分离：每个模块维护自身状态，对外只提供「请求操作」的入口和「读取状态」的只读接口，避免同一份数据在多处被直接修改。
-
-## 3. 模块职责
-
-| 模块 | 职责 | 主要类型 |
-|---|---|---|
-| 编号与基础类型 | 统一编号体系与空值语义 | `Ids.h`：`PlayerId`、`StationId`、`ItemId` 等 |
-| 地图 | 地形、工位布置、出生点、坐标换算 | `MapDefinition`、`GridPos`、`Facing`、`TileKind` |
-| 玩家 | 移动、碰撞、朝向、交互目标、手持槽 | `PlayerManager`、`PlayerState`、`PlayerCommand` |
-| 输入 | 设备输入到玩家命令的映射与单次动作边沿检测 | `InputMapper`、`KeyBindings` |
-| 场景 | 地图与角色渲染、逐帧驱动、界面挂载点 | `KitchenScene` |
-| 工位 | 工位类型、占用与加工状态、操作入口 | `StationKind`（`Station.h`） |
-| 订单与流程 | 关卡配置、订单生成与计时、交付匹配、对局阶段 | `GameSession`、`OrderSystem`、`LevelConfig`、`GameSnapshot` |
-
-## 4. 关键设计
-
-**坐标系统。** 逻辑层面使用格子坐标 `(col, row)`，原点在左上，`col` 向右递增、`row` 向下递增；渲染层使用 Cocos2d-x 的像素坐标，原点在左下、Y 轴向上。两者通过 `MapDefinition::CellCenterPixelX/Y` 与 `CellFromPixel` 互相换算，行号在换算时翻转。
-
-**碰撞。** 角色以连续像素坐标移动，每帧的位移按 X、Y 两个轴分别校验目标格是否可行走（`MapDefinition::IsWalkable`：在地图内、地形为地板、格子上无工位）。分轴校验使角色贴墙斜向移动时仍能沿墙滑动，不会整体卡死。
-
-**交互判定。** 交互目标由「角色脚下格子 + 朝向偏移」得出的正面格优先确定，若该格无工位则回退到上下左右四邻搜索。判定结果以 `InteractionTarget` 表示，包含工位编号、所在格与是否在可操作范围内。
-
-**手持槽。** 每名玩家的手持槽只有一个 `ItemId` 字段，该字段同时承载「持有什么」与「是否为空」两种语义，0 表示空手。结构上即排除了同时持有两件物品的可能，不需要额外的运行时校验。
-
-**输入模型。** 移动为持续输入，每帧按当前按键状态合成方向；交互为单次动作，由按键状态机的上升沿产生，读取后立即清除，避免长按触发连续操作。斜向移动对速度分量施加 `1/√2` 归一化，保证斜向速率与轴向一致。
-
-**时间模型。** 全局时间单位为秒，由对局层统一推进并下发有效经过时间；加工进度与订单计时使用同一来源，暂停时同步冻结。
-
-## 5. 构建与运行
-
-环境依赖：Visual Studio（含 C++ 桌面工作负载）、CMake ≥ 3.31、Python 3、Cocos2d-x 4.0 完整发行包。
-
-将 Cocos2d-x 4.0 发行包中包含 `cocos`、`external`、`cmake` 与 `CMakeLists.txt` 的目录整体置于项目根目录并命名为 `cocos2d`（引擎体积较大，不纳入版本控制）。
-
-```cmd
-cmake -S . -B win32-build -G "Visual Studio 18 2026" -A Win32 ^
-      -DPYTHON_COMMAND="<python.exe 路径>"
-cmake --build win32-build --config Debug --target Overcooked --parallel 8
 win32-build\bin\Overcooked\Debug\Overcooked.exe
 ```
 
-`-DPYTHON_COMMAND` 用于资源同步脚本，缺失时构建在资源同步阶段中断。生成器名称需与本地 Visual Studio 版本对应。
+> 改了 `Resources/` 里的图或新增了 `.cpp`：重新执行一次 `cmake --build ...` 就行（CMake 用 `GLOB_RECURSE CONFIGURE_DEPENDS` 自动收 `Classes/`、`Interface/` 下的源文件，资源每次构建都会同步到运行目录）。
 
-## 6. 操作
+---
 
-| 输入 | 行为 |
-|---|---|
-| `W` `A` `S` `D` | 移动，支持斜向 |
-| `空格` | 与相邻工位交互，单次触发 |
-| 方向键 · `回车` | 预留：第二玩家 |
+## 四、关卡与地图
 
-## 7. 地图数据格式
+### 4.1 四个关卡（`Classes/Required/LevelConfig.cpp`）
 
-地图以等宽字符网格描述，逐行存放在 `Classes/MapDefinition.cpp`，加载时解析为 `MapDefinition`，工位编号按出现顺序在本图内递增分配，工位朝向由相邻可行走位置推断。
+| 关卡 | 地图 | 名字 | 时长 | 目标分 | 订单数 | 内容 |
+|---:|---:|---|---:|---:|---:|---|
+| 1 | 1 | Training Kitchen | 150 秒 | 40 | 5 | 基础汉堡 / 生菜汉堡 / 番茄汉堡，入门 |
+| 2 | 2 | Dinner Rush | 240 秒 | 70 | 6 | 加了豪华汉堡，厨房路线更长 |
+| 3 | 3 | Oven Special | 210 秒 | 80 | 6 | 烤箱 + 芝士 + 3 道新菜 + 小餐车 |
+| 4 | 4 | Grand Feast | 300 秒 | 120 | 7 | 大厨房：两条加工线、一台烤箱、一辆餐车 |
 
-| 字符 | 语义 | 字符 | 语义 |
+订单表的意思：`第几秒出单、能等几秒、交对得几分`。同一时刻可以出多单；分数够不够目标分、地图上有没有这道菜要的取料箱，`IsValidLevel` 都会检查。
+
+### 4.2 四张地图（`Classes/MapDefinition.cpp`）
+
+| 编号 | 名字 | 大小 | 说明 |
+|---:|---|---|---|
+| 1 | TestKitchen01 | 16×9 | 工位排成一条直线，最好调试；有两个出生点 |
+| 2 | TestKitchen02 | 16×9 | 工位分散摆放 |
+| 3 | OvenKitchen | 18×10 | 有烤箱 `O`、芝士箱 `z`、一辆小餐车 `M n` |
+| 4 | GrandKitchen | 18×10 | 两个砧板、两个炉灶、一台烤箱、一辆小餐车 |
+
+地图就是一段字符画，改布局就改字符：
+
+| 字符 | 含义 | 字符 | 含义 |
 |---|---|---|---|
-| `#` | 墙体 | `.` | 地面 |
-| `C` | 取料口 | `B` | 砧板 |
-| `S` | 灶台 | `P` | 装盘台 |
-| `V` | 出餐口 | `X` | 弃置桶 |
-| `1` `2` | 玩家出生点 | | |
+| `#` | 墙 | `.` | 地板 |
+| `c` | 面包胚取料箱 | `g` | 生菜取料箱 |
+| `t` | 番茄取料箱 | `m` | 肉饼取料箱 |
+| `z` | 芝士取料箱 | `C` | 没配食材的取料点（测试用） |
+| `B` | 砧板 | `S` | 炉灶 |
+| `O` | 烤箱 | `P` | 装盘台 |
+| `V` | 出餐口 | `X` | 垃圾桶 |
+| `1` `2` | 1 号 / 2 号玩家出生点 | `M` `n` | 小餐车的第一格 / 第二格（成对出现） |
 
-## 8. 测试
+> 小餐车：一个普通台面，每 8 秒一个来回（前 4 秒在第一格，后 4 秒在第二格），会挡路；放在上面的东西跟着它走。
 
-`tests/` 提供脱离引擎的单元测试。`tests/stub/cocos2d.h` 仅实现渲染层坐标类型 `Vec2`，使被测逻辑可在无图形环境下编译运行。
+---
 
-覆盖内容包括：出生点初始化与多地图切换、四方向移动与朝向更新、墙体与地图边界碰撞、交互范围判定、手持槽单件约束、无效输入与空地图等边界情况。
+## 五、工位、食材与菜谱
 
-```bash
-g++ -std=c++11 -Wall -Wextra -I tests/stub -I Interface \
-    tests/test_player_manager.cpp Classes/PlayerManager.cpp Classes/MapDefinition.cpp \
-    -o tests/test_player_manager.exe
-./tests/test_player_manager.exe
+### 5.1 工位
+
+| 工位 | 英文标签 | 空手按交互 | 拿着东西按交互 |
+|---|---|---|---|
+| 取料箱 | `Bun` `Lettuce` `Tomato` `Patty` `Cheese` | 拿出这种食材 | 不放（手上有东西） |
+| 砧板 | `Chop` | 把台上的东西拿回来 | 放上去；如果是生蔬菜自动开始切（3 秒） |
+| 炉灶 | `Stove` | 把锅里的东西拿回来 | 放上去（肉饼自动煎：5 秒熟，10 秒焦） |
+| 烤箱 | `Oven` | 把烤箱里的东西拿回来 | 放面包胚（自动烤：4 秒香，9 秒焦），别的食材不收 |
+| 装盘台 | `Plate` | 台上空着就拿一个新盘子；台上有东西就拿走 | 拿的是食材就装进台上的盘里；拿的是盘子就放到台上 |
+| 出餐口 | `Serve` | 手空不能交 | 把整盘菜交出去，匹配订单得分 |
+| 垃圾桶 | `Trash` | 手空不能扔 | 把手里的东西扔掉 |
+| 普通台面 / 小餐车 | `Counter` / `Cart` | 把台上的东西拿回来 | 放到台上 |
+
+> 加工中的东西（切菜、煎、烤）空手按交互会被拒绝，提示「还在加工」——要等它切好 / 煎熟 / 烤香（或者烧焦）才能拿。
+>
+> 装盘台的小技巧：空手对着空台按一下拿盘，再按一下把盘放上台，之后才能往里装食材（主菜单底下那行小字说的就是这个）。
+
+### 5.2 食材与加工时间
+
+| 食材 | 图标 | 加工方式 | 时间 |
+|---|---|---|---|
+| 面包胚 Bun | 面包 | 烤箱烤香（烤香后才算「烤面包」） | 4 秒烤香，9 秒烤焦 |
+| 肉饼 Patty | 肉 | 炉灶煎熟 | 5 秒熟，10 秒烧焦 |
+| 生菜 Lettuce | 生菜 | 砧板切 | 3 秒 |
+| 番茄 Tomato | 番茄 | 砧板切 | 3 秒 |
+| 芝士 Cheese | 芝士 | 不用加工，直接装盘 | — |
+
+### 5.3 菜谱（`Classes/Recipe.cpp`）
+
+| 编号 | 菜名 | 需要的东西 |
+|---:|---|---|
+| 1 | 基础汉堡 | 面包胚 + 熟肉饼 |
+| 2 | 生菜汉堡 | 面包胚 + 熟肉饼 + 切好的生菜 |
+| 3 | 番茄汉堡 | 面包胚 + 熟肉饼 + 切好的番茄 |
+| 4 | 豪华汉堡 | 面包胚 + 熟肉饼 + 切好的生菜 + 切好的番茄 |
+| 5 | 芝士汉堡 | 面包胚 + 熟肉饼 + 芝士 |
+| 6 | 烤面包汉堡 | **烤香的面包胚** + 熟肉饼 |
+| 7 | 豪华烤堡 | **烤香的面包胚** + 熟肉饼 + 切好的生菜 + 切好的番茄 |
+
+> 烤香的面包胚和生面包胚都是 `Bun`，靠 `heatState`（`Cooked`）区分：拿生面包胚去做烤面包汉堡不算数。
+
+---
+
+## 六、规则与关键设计
+
+**坐标。** 逻辑层用格子坐标 `(col, row)`，左上角 `(0,0)`，`col` 向右、`row` 向下；画面层用 Cocos2d-x 像素坐标，原点左下、Y 轴向上，换算时翻转行号：
+
+```
+pixelX = (col + 0.5) * kTileSize
+pixelY = (rows - row - 0.5) * kTileSize
 ```
 
-## 9. 开发状态与后续
+**编号。** 所有编号是 32 位整数，**0 一律表示「没有」**（空手 `kNoItem`、没有目标 `kNoStation`）。工位编号在一张图内唯一且固定，物品编号在一局内唯一。
 
-已实现角色移动、碰撞、交互判定、地图加载与场景渲染，以及上述模块的公共接口定义。加工工序、菜谱判定、订单与计分、菜单与结算界面尚未实现，对应接口已预留。
+**碰撞。** 角色按连续像素坐标移动，每帧把位移按 X、Y 两个轴分别校验目标格能不能走（地图内 + 地板 + 当前没有工位）。分轴校验让角色贴墙斜走时能沿墙滑动，不会卡死。会移动的小餐车按当前时刻占的格子算。
 
-## 10. 参考
+**交互判定。** 先看朝向指着的正面格，没有工位再回退到上下左右四邻。不要求必须正对，玩家不用为了对准方向绕来绕去。
 
-- 玩法参考：Cooked Over — https://redfeng.itch.io/cooked-over
-- 引擎：Cocos2d-x 4.0 — https://github.com/cocos2d/cocos2d-x/releases/tag/cocos2d-x-4.0
+**手持槽。** 每名玩家只有一个 `ItemId` 字段，0 就是空手 —— 结构上就不可能出现「同时拿两件」。
+
+**输入模型。** 移动是持续输入，每帧按按住的键合成方向；交互取按键的上升沿，读一次就清，长按不会连发；斜向速度乘 `1/√2` 归一化。
+
+**时间模型。** 全局单位是秒，由对局层（`GameSession`）统一推进：每帧先算已过的秒数 `elapsed`，写给 `PlayerManager`，再推进移动（每步最多 0.1 秒，防止卡顿时穿墙）、加工（`StationManager::Update`）和订单（`OrderSystem::advanceTo`）。暂停时一起停，所以动态工位、连击、订单用的是同一个时钟。
+
+**动态工位。** 位置完全由 `elapsed` 算（`CellAt(elapsed)`：一个来回 8 秒，前半个周期在第一格，后半个周期在第二格），不存额外状态；工位编号不变，上面的物品和加工进度跟着编号走。因为只跟时间有关，主机、客户端、本地算出来的位置一定一致。
+
+**连续出餐奖励。** 两次成功交单的间隔 ≤ 30 秒就算连击：第 2 连 +5、第 3 连 +10、第 4 连 +15、第 5 连起封顶 +20；`CommandOutcome.scoreDelta` 已经包含这笔奖励，`comboCount` / `comboBonus` 另外给界面显示用。超过 30 秒没续上，连击清零。
+
+**主机权威联机。** 主机跑真的游戏规则，客户端只发 2 号玩家的按键、把主机发回来的快照画出来（详见下一节）。
+
+**模块边界。** 接口在 `Interface/`，实现在 `Classes/`（C 的实现在 `Classes/Required/`）；A 管玩家/输入/地图/场景/联机，B 管食材/工位/菜谱，C 管订单/流程/界面。界面只通过 `GameSession` 接口跟对局打交道，所以本地对局和联机对局可以互换 —— 同一接口、不同实现。
+
+**用到的 C++ 特性**（作业要求全组 ≥ 3 项，这里列出来方便对照代码）：
+
+| 特性 | 使用位置 |
+|---|---|
+| 类与继承、多态 | `KitchenScene : cocos2d::Scene`；`NetHostSession` / `NetClientSession : GameSession` |
+| 纯虚接口与 `override` | `GameSession`（本地 / 主机 / 客户端三种实现）；`GameUi` 接口 |
+| 模板 | `Ids.h` 的 `IsValidId<IdType>()`；STL 容器 |
+| STL 容器 | `std::vector`、`std::set`、`std::unordered_map`、`std::string`、`std::function` |
+| 智能指针 | `std::unique_ptr`（对局、联机会话）、`std::shared_ptr`（界面回调保活） |
+| lambda | 按钮回调、帧回调、`scene->schedule` 联机轮询 |
+| `enum class` | `StationKind`、`IngredientKind`、`MoveDir`、`Facing`、`TileKind`、`MessageType`、`RoundPhase` |
+| `constexpr` | 编号与范围常量、`kDefaultPort`、`kProtocolVersion` |
+| 运算符重载 | `GridPos` 的 `==` / `!=` |
+| 匿名命名空间 | 各 `.cpp` 的内部常量与辅助函数 |
+| 位掩码 | `localPlayerMask`（0x1 / 0x2 / 0x3） |
+| 字节序与位运算 | `NetProtocol.cpp` 的大端序编解码 |
+
+---
+
+## 七、局域网联机
+
+**是什么**：两台电脑在同一个局域网里，一台当主机（1 号玩家），一台当客户端（2 号玩家），进同一关一起做菜。操作步骤见 [2.4](#24-局域网联机两个人两台电脑)。
+
+**怎么实现的（大白话）**：
+
+- **主机权威**：主机自己跑一份正常的本地 2 人局，只是把 2 号玩家的按键换成从网络收来的。客户端不跑游戏规则，只做两件事：把本机按键发给主机；把主机发回来的「对局快照」画出来。所以两边看到的永远是同一份数据。
+- **消息格式**：`4 字节长度` + `1 字节类型` + `内容`；内容里的整数、浮点数统一按大端序写（浮点用 IEEE-754 原始位模式）；解码核对长度，截断/乱码直接拒绝。
+- **消息类型**（`Interface/NetProtocol.h`）：`kHello`、`kStartLevel`、`kInput`、`kSnapshot`、`kOutcome`、`kPauseRequest`、`kResumeRequest`、`kRestartRequest`、`kLeave`、`kBye`。
+- **代码**：`Interface/NetProtocol.h` + `Classes/NetProtocol.cpp`（编解码）、`Interface/NetSocket.h` + `Classes/NetSocket.cpp`（Winsock 封装，非阻塞、分帧、列出本机 IP）、`Interface/NetSession.h` + `Classes/NetSession.cpp`（`NetHostSession` / `NetClientSession`，都继承 `GameSession`）。
+- **端口**：默认 `27420`。Windows 下用 `SO_EXCLUSIVEADDRUSE` 独占绑定 —— 端口被占就直接报错，不会「假装绑定成功却收不到连接」。选 27420 是因为 27015 常被苹果手机助手类软件占用。
+- **防火墙**：第一次运行时 Windows 会弹窗问是否允许访问网络，要点「允许」。
+
+**联机时的暂停 / 重开**：任意一边点 `Pause`，两边的画面会同时弹出暂停页；任意一边点 `Resume` 两边一起继续；`Restart round` / `Level select` 也是两边同步生效（都是通过主机的快照驱动的）。
+
+**目前的限制**：只支持 1 主机 + 1 客户端（2 人）；没有断线重连（掉线回主菜单）；没有加密，只适合在信任的局域网里玩。完整清单和后续做法见 `docs/Enhancement.md` 第 11 节。
+
+---
+
+## 八、目录结构
+
+```
+Overcooked/
+├── Interface/            公共接口：编号、数据结构、各类声明（A/B/C 共用）
+│   ├── Net*.h            A：联机协议、套接字、主机会话/客户端会话
+│   └── overcooked-C-interface-delivery.md   C 的接口交付说明
+├── Classes/              实现
+│   ├── MapDefinition.cpp      四张地图的字符画与解析（A）
+│   ├── PlayerManager.cpp      移动、碰撞、交互目标、手持槽（A）
+│   ├── InputMapper.cpp        键位与按键状态（A）
+│   ├── KitchenScene.cpp       厨房画面、图标、输入收集（A）
+│   ├── Net*.cpp               联机（A）
+│   ├── ItemManager.cpp        物品与餐盘（B）
+│   ├── Recipe.cpp             菜谱与成菜判定（B）
+│   ├── StationManager.cpp     工位、加工、供应（B）
+│   ├── FoodPresentation.cpp   食材/菜品的显示名和图标路径（B）
+│   ├── Required/              C：GameSession、OrderSystem、Kitchen、LevelConfig、GameUi
+│   └── AppDelegate.cpp        程序入口
+├── tests/                单元测试（不依赖引擎，g++ 直接编译运行）
+│   ├── stub/cocos2d.h         只有 Vec2 的假引擎
+│   ├── README.md              测试说明
+│   └── *.cpp                  12 套测试
+├── Resources/            图片、字体（CMake 构建时同步到运行目录）
+│   ├── icons/                 29 个 Twemoji 图标
+│   └── food/                  19 张食材/菜品图
+├── tools/                小工具：run_tests.sh、make_food_icons.py、lan_smoke_test.ps1
+├── docs/                 文档与截图（Enhancement.md、A-Work.md、B/C 的文档、screenshots/）
+├── cocos2d/              引擎（自己放，不提交）
+├── win32-build/          构建目录（不提交）
+└── CMakeLists.txt
+```
+
+---
+
+## 九、模块分工与文档
+
+| 成员 | 负责 | 对应文档 |
+|---|---|---|
+| **A 汪舒琪** | 角色移动 / 碰撞 / 交互判定、输入、地图与厨房场景；最终优化：联机、同屏双人、新地图/关卡、动态工位、连击、图标、测试 | `docs/A-Work.md`、`docs/Enhancement.md` |
+| **B YangNing** | 食材、加工工位、菜谱、餐盘与出餐消耗、食物图标 | `docs/B-Cooking.md`、`docs/B-Serving-Update.md`、`docs/Batch1.md`~`Batch3.md`、`docs/Integration-5.10.4.md` |
+| **C** | 订单、计分、关卡流程、菜单 / 选关 / 订单栏 / 暂停 / 结算界面 | `Interface/overcooked-C-interface-delivery.md`、`Classes/Required/` 里的注释 |
+
+文档怎么找：
+
+| 想看什么 | 去哪 |
+|---|---|
+| 怎么玩、怎么编译、测试怎么跑 | 本 README |
+| 这次最终优化都改了什么（功能、文件清单、联机原理、改图方法） | `docs/Enhancement.md` |
+| A 的模块说明与用到的 C++ 特性 | `docs/A-Work.md` |
+| B、C 的模块说明 | `docs/B-*.md`、`docs/Integration-5.10.4.md`、`Interface/overcooked-C-interface-delivery.md` |
+| 单元测试说明 | `tests/README.md` |
+| 实际运行截图 | `docs/screenshots/` |
+
+---
+
+## 十、测试
+
+### 10.1 一键跑全部（12 套）
+
+测试**不需要引擎、不需要开窗口**（`tests/stub/cocos2d.h` 提供了一个只有 `Vec2` 的替身），在仓库根目录执行：
+
+```bash
+bash tools/run_tests.sh
+```
+
+| 套件 | 文件 | 覆盖内容 | 本次结果 |
+|---|---|---|---|
+| player_manager | `tests/test_player_manager.cpp` | 移动、碰撞、交互判定、手持槽、双人开局、异常输入 | 80 项全过 |
+| item_manager | `tests/ItemManagerTest.cpp` | 物品创建/删除、切/煎/烤、装盘、餐盘 | 39 项全过 |
+| recipe | `tests/RecipeTest.cpp` | 7 道菜的成菜判定 | 31 项全过 |
+| station | `tests/StationManagerTest.cpp` | 工位占用、供应、切/煎/烤、烧焦、丢弃、装盘 | 206 项全过 |
+| gameplay | `tests/test_gameplay.cpp` | 对局层的规则 | 通过 |
+| kitchen_flow | `tests/test_kitchen_flow.cpp` | 4 关全流程模拟（连击计分、烤箱、动态工位绕路） | 通过 |
+| single_cook | `tests/SinglePlayerCookingTest.cpp` | 单人做基础汉堡并交付 | 通过（17.509 秒，100 分） |
+| food_delivery | `tests/FoodDeliveryTest.cpp` | 7 道菜 + 食物图资源检查 | 通过 |
+| recovery | `tests/CookingRecoveryTest.cpp` | 异常交付、超时、中断、烧焦恢复 | 6 项全过 |
+| duo | `tests/DuoSessionTest.cpp` | 双人争抢、双人计时、连续交付、暂停恢复、重开、结算 | 6 项全过 |
+| **enhancement** | `tests/EnhancementTest.cpp` | 新地图、动态工位、烤箱、新菜谱、连击、双人、关卡校验 | 58 项全过 |
+| **net** | `tests/NetTest.cpp` | 序列化往返、坏数据、本机回环联机全流程 | 29 项全过 |
+
+说明：
+
+- `tools/run_tests.sh` 用 g++（默认找 `D:/MinGW/mingw64/bin/g++.exe`，找不到就用 PATH 里的 `g++`），编译选项 `-std=c++17`，链接 `-lws2_32` 给联机测试用。
+- 单独跑某一套可以照 `tools/run_tests.sh` 里对应的那一行抄命令。
+- 测试文件、`stub/` 的说明见 `tests/README.md`。
+
+### 10.2 联机界面冒烟（真开两个窗口）
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\lan_smoke_test.ps1
+```
+
+脚本会开两个 `Overcooked.exe`（左边主机、右边客户端），自动点菜单、输入 IP、选关、按方向键和回车，每一步截图存到 `%TEMP%\overcooked_lan_smoke\`。这次跑通的截图放在 `docs/screenshots/`。
+
+---
+
+## 十一、图标与素材来源
+
+- **`Resources/icons/` 的 29 个界面 / 工位图标**：来自 **Twemoji**（Twitter/X 开源、现由社区维护的 Emoji 图标集，<https://github.com/jdecked/twemoji>），许可 **CC-BY 4.0**（<https://creativecommons.org/licenses/by/4.0/>）。我们下载了 72×72 的 PNG 并原样使用（图形版权归 Twemoji 项目与 Twitter/X 所有，署名见下）。
+- **`Resources/food/` 的 19 张食材 / 菜品图**：
+  - 其中 13 张（`basic_burger`、`bun`、`burnt_patty`、`chopped_lettuce`、`chopped_tomato`、`cooked_patty`、`deluxe_burger`、`lettuce`、`lettuce_burger`、`patty`、`plate`、`tomato`、`tomato_burger`）是 B（YangNing）在 `feature/cooking` 里加的；
+  - 另外 6 张（`cheese`、`toasted_bun`、`burnt_bun`、`cheese_burger`、`toasted_burger`、`toasted_deluxe`）是用 `tools/make_food_icons.py` 把 Twemoji 原图合成出来的 192×192 PNG。
+- **怎么换图、怎么改图标、新菜怎么配图**：见 `docs/Enhancement.md` 8.3（找图 → 放哪个目录 → 改哪几处代码 → 重新编译 / 重跑脚本）。
+
+**署名**：
+
+> Graphics from Twemoji (<https://github.com/jdecked/twemoji>), licensed under CC-BY 4.0 (<https://creativecommons.org/licenses/by/4.0/>). Twemoji graphics are copyright Twitter, Inc and other contributors.
+
+---
+
+## 十二、本次优化改动一览
+
+最终优化（分支 `feature/enhance`）新增了：
+
+1. 局域网联机（主机 / 加入、端口 27420、主机权威快照同步）
+2. 同屏双人（1P `WASD`+`空格`，2P `方向键`+`回车`）
+3. 两张新地图（OvenKitchen、GrandKitchen）+ 两个新关卡（Oven Special、Grand Feast），一共 4 关
+4. 新工位「烤箱」、新食材「芝士」、3 道新菜（芝士汉堡、烤面包汉堡、豪华烤堡）
+5. 会移动的小餐车（动态工位）
+6. 连续出餐奖励（30 秒窗口，+5/+10/+15/+20）
+7. 29 个 Twemoji 图标 + 6 张合成食物图，菜单 / 选关 / HUD / 地图 / 角色全面换图
+8. 两套新测试（`EnhancementTest`、`NetTest`）+ `tools/` 三个小脚本 + 文档与截图
+
+**逐个文件的修改清单、联机协议细节、图标来源和改图步骤**都在 [`docs/Enhancement.md`](docs/Enhancement.md)。
+
+---
+
+## 十三、AI 辅助说明
+
+本项目在开发中使用了 AI 编程助手（Claude）辅助编写和修改代码。
+
+- 最终优化阶段（联机、同屏双人、新地图/关卡、烤箱与芝士、动态餐车、连击奖励、图标、测试、文档）由 AI 辅助完成，涉及的文件就是 `docs/Enhancement.md` 第 9 节列出的新增与修改文件。
+- AI 对话记录按要求随作业单独提交。
+
+---
+
+## 参考
+
+- 玩法参考：Cooked Over — <https://redfeng.itch.io/cooked-over>
+- 引擎：Cocos2d-x 4.0 — <https://github.com/cocos2d/cocos2d-x/releases/tag/cocos2d-x-4.0>
+- 图标：Twemoji — <https://github.com/jdecked/twemoji>（CC-BY 4.0）

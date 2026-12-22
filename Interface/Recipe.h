@@ -41,11 +41,15 @@ namespace overcooked {
         bool requiresPlate = true;
     };
 
-    // 菜谱编号（暂定）
+    // 菜谱编号
     constexpr RecipeId kBasicBurger = 1;
     constexpr RecipeId kLettuceBurger = 2;
     constexpr RecipeId kTomatoBurger = 3;
     constexpr RecipeId kDeluxeBurger = 4;
+    // 新增：用到芝士（直接装盘）和烤箱（面包胚烤香）的菜谱
+    constexpr RecipeId kCheeseBurger = 5;
+    constexpr RecipeId kToastedBurger = 6;
+    constexpr RecipeId kToastedDeluxe = 7;
 
     // 获取全部菜谱
     const std::vector<RecipeDef>& GetAllRecipes();
@@ -58,5 +62,9 @@ namespace overcooked {
 
     // 根据餐盘内容进行成菜判定
     DishInfo EvaluateDish(const ItemManager& manager, ItemId plateId);
+
+    // 仅在订单匹配后的同步回调中调用。传入独立的手持编号副本。
+    // 成功删除完整菜品和盘子并置空编号，失败保留原状态。
+    bool ConsumeServedDish(ItemManager& manager, ItemId& heldItem);
 
 } // namespace overcooked

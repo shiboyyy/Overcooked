@@ -1,4 +1,4 @@
-// 定义对局阶段 RoundPhase、餐盘视图 PlateView、快照 GameSnapshot 和结算 RoundResult。
+﻿// 定义对局阶段 RoundPhase、餐盘视图 PlateView、快照 GameSnapshot 和结算 RoundResult。
 
 #pragma once
 
@@ -17,6 +17,7 @@ enum class RoundPhase { Idle, Running, Paused, Finished };
 struct StationView {
     StationState state;
     float progress;
+    GridPos cell;  // 这一刻工位在哪一格（会移动的工位每帧可能不同）
 };
 
 struct PlateView {
@@ -36,6 +37,7 @@ struct GameSnapshot {
     double remainingSeconds = 0.0;
     int score = 0;
     int targetScore = 0;
+    int comboCount = 0;  // 当前连击数（0 或 1 表示没有连击）
     std::vector<PlayerState> players;
     std::vector<StationView> stations;
     std::vector<ItemState> items;

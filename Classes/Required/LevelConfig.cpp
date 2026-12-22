@@ -1,4 +1,4 @@
-// 两关共用一份菜谱。改订单时间和分数时，直接看 DefaultLevels 里的表。
+﻿// 两关共用一份菜谱。改订单时间和分数时，直接看 DefaultLevels 里的表。
 #include "LevelConfig.h"
 #include "MapDefinition.h"
 #include "Recipe.h"
@@ -38,6 +38,25 @@ const std::vector<LevelConfig>& DefaultLevels() {
             {kDeluxeBurger,   90, 100, 40},
             {kLettuceBurger, 130,  90, 25},
             {kTomatoBurger,  165,  75, 30}
+        }},
+        // 第三关：烤箱厨房。芝士汉堡直接用芝士，烤面包汉堡要先把面包胚送进烤箱。
+        {3, 3, "Oven Special", 210.0, 80, {
+            {kCheeseBurger,    0,  90, 20},
+            {kToastedBurger,   0, 100, 25},
+            {kCheeseBurger,   45,  80, 20},
+            {kToastedDeluxe,  80, 100, 40},
+            {kToastedBurger, 120,  80, 25},
+            {kCheeseBurger,  150,  55, 20}
+        }},
+        // 第四关：大厨房。两条加工线，单子又密又贵。
+        {4, 4, "Grand Feast", 300.0, 120, {
+            {kCheeseBurger,    0,  90, 20},
+            {kBasicBurger,     0,  90, 15},
+            {kToastedDeluxe,  40, 110, 40},
+            {kToastedBurger,  85,  90, 25},
+            {kDeluxeBurger,  125, 100, 35},
+            {kCheeseBurger,  165,  90, 20},
+            {kToastedDeluxe, 205,  80, 40}
         }}
     };
     return levels;
@@ -98,14 +117,24 @@ bool IsValidLevel(const LevelConfig& level) {
         return false;
     }
 
+    if (level.playerCount < 1 || level.playerCount > kMaxPlayerCount) {
+        return false;
+    }
+
     const auto* map = GetMapDefinition(level.mapId);
     if (!map || map->spawnPoints.empty() || !map->AllCratesConfigured()) {
         return false;
     }
-    // 单人使用第一个出生点，避免角色一开局就卡在墙里或工位上。
-    const auto& start = map->spawnPoints.front();
-    if (!map->IsWalkable(start.col, start.row)) {
+    // 双人关要有两个出生点，否则两个人会叠在同一格。
+    if (static_cast<int>(map->spawnPoints.size()) < level.playerCount) {
         return false;
+    }
+    // 每个出生点都要能站人，避免角色一开局就卡在墙里或工位上。
+    for (int i = 0; i < level.playerCount; ++i) {
+        const auto& start = map->spawnPoints[static_cast<std::size_t>(i)];
+        if (!map->IsWalkable(start.col, start.row)) {
+            return false;
+        }
     }
     return IsValidSchedule(level, *map);
 }
