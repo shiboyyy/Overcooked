@@ -115,6 +115,29 @@ win32-build\bin\Overcooked\Debug\Overcooked.exe
 
 > 改了 `Resources/` 里的图或新增了 `.cpp`：重新执行一次 `cmake --build ...` 就行（CMake 用 `GLOB_RECURSE CONFIGURE_DEPENDS` 自动收 `Classes/`、`Interface/` 下的源文件，资源每次构建都会同步到运行目录）。
 
+### 3.1 分享给别人玩（打发布包）
+
+**不要直接把 `win32-buildin\Overcooked\Debug\Overcooked.exe` 发给别人**：Debug 版依赖 Visual Studio 的**调试版**运行库，别人电脑上根本没有，会打不开；而且 exe 必须和 `Resources\`、几个 `.dll` 放在同一个文件夹里。
+
+用打包脚本生成一个「解压就能玩」的发布包：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\package_release.ps1
+```
+
+脚本会做四件事：编译 **Release** 版 → 组装 `dist\胡闹厨房-Windows版\`（`Overcooked.exe`、`glew32.dll`、`zlib1.dll`、`Resources\`、`MSVCP140.dll`、`VCRUNTIME140.dll`、`使用说明.txt`）→ 压缩成 `dist\胡闹厨房-Windows版.zip`（约 2.6 MB）→ 打印路径。
+
+把 `dist\胡闹厨房-Windows版.zip` 发给对方，对方：
+
+1. 右键 → 全部解压缩（不要在压缩包里直接双击运行）；
+2. 双击文件夹里的 `Overcooked.exe`；
+3. 第一次打开如果弹出「Windows 已保护你的电脑」→ 点「更多信息」→「仍要运行」。
+
+要求：Windows 10 / 11（32 位程序，64 位系统也能跑）+ 支持 OpenGL 2.0 的显卡驱动，**不需要**装 Cocos2d-x、Visual Studio 或 .NET。
+
+包里为什么只有这些文件：实测游戏运行时只会加载 `glew32.dll`、`zlib1.dll` 和 VC 运行库 `MSVCP140.dll` / `VCRUNTIME140.dll`（其余 DLL 游戏不会用到，就不带了）；VC 运行库是从 Visual Studio 的 Redist 目录拷出来跟 exe 放一起的（微软允许随程序分发），所以对方电脑就算没装过 VC++ 运行库也能玩。
+（`/dist/` 已经在 `.gitignore` 里，打包产物不提交。）
+
 ---
 
 ## 四、关卡与地图
@@ -303,7 +326,7 @@ Overcooked/
 │   ├── icons/                 29 个 Twemoji 图标（界面 / 工位图标，CC-BY 4.0）
 │   ├── food/                  19 张食材 / 菜品图
 │   └── ui/                    33 张原创界面贴图（背景、九宫格按钮 / 面板、弹窗、关卡卡片、工位底座、地板、进度条）
-├── tools/                小工具：run_tests.sh、make_food_icons.py、make_ui_assets.py、lan_smoke_test.ps1
+├── tools/                小工具：run_tests.sh、make_food_icons.py、make_ui_assets.py、lan_smoke_test.ps1、package_release.ps1
 ├── docs/                 文档与截图（Enhancement.md、Polish-Log.md、A-Work.md、B/C 的文档、screenshots/）
 ├── cocos2d/              引擎（自己放，不提交）
 ├── win32-build/          构建目录（不提交）
