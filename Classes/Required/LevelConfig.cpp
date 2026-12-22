@@ -89,6 +89,8 @@ bool IsValidSchedule(const LevelConfig& level, const MapDefinition& map) {
     double previousSpawnTime = 0.0;
     int availablePoints = 0;
     for (const auto& spawn : level.schedule) {
+        // 外带规则已在订单层实现。打包工位和判菜状态接入前，禁开外带关。
+        if (spawn.requiresPackaging) return false;
         const auto* recipe = GetRecipe(spawn.recipeId);
         if (!recipe || !HasIngredients(map, *recipe)) {
             return false;

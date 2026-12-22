@@ -170,8 +170,9 @@ bool DecodeStartLevel(const std::uint8_t* data, std::size_t size, StartLevelInfo
 // -----------------------------------------------------------------------------
 // 玩家命令
 // -----------------------------------------------------------------------------
-std::vector<std::uint8_t> EncodeCommand(const PlayerCommand& command) {
+std::vector<std::uint8_t> EncodeCommand(const PlayerCommand& command, RoundId roundId) {
     Writer w;
+    w.I32(roundId);
     w.I32(command.player);
     w.I32(static_cast<std::int32_t>(command.move));
     w.U8(command.interactPressed ? 1 : 0);
@@ -179,17 +180,19 @@ std::vector<std::uint8_t> EncodeCommand(const PlayerCommand& command) {
     return w.Take();
 }
 
-bool DecodeCommand(const std::uint8_t* data, std::size_t size, PlayerCommand& out) {
+bool DecodeCommand(const std::uint8_t* data, std::size_t size, PlayerCommand& out, RoundId& roundId) {
     Reader r(data, size);
+    const RoundId receivedRound = r.I32();
     PlayerCommand command;
     command.player = r.I32();
     command.move = static_cast<MoveDir>(r.I32());
     command.interactPressed = r.U8() != 0;
     command.sequence = r.U32();
-    if (!r.Ok() || !r.AtEnd()) {
+    if (!r.Ok() || !r.AtEnd() || !IsValidId(receivedRound)) {
         return false;
     }
     out = command;
+    roundId = receivedRound;
     return true;
 }
 
@@ -286,6 +289,7 @@ std::vector<std::uint8_t> EncodeSnapshot(const GameSnapshot& state) {
         w.F64(order.remainingSeconds);
         w.I32(order.points);
         w.I32(static_cast<std::int32_t>(order.status));
+        w.U8(order.requiresPackaging ? 1 : 0);
     }
     return w.Take();
 }
@@ -359,6 +363,9 @@ bool DecodeSnapshot(const std::uint8_t* data, std::size_t size, GameSnapshot& ou
         order.remainingSeconds = r.F64();
         order.points = r.I32();
         order.status = static_cast<OrderStatus>(r.I32());
+        const auto packaged = r.U8();
+        if (packaged > 1) return false;
+        order.requiresPackaging = packaged != 0;
     }
 
     if (!r.Ok() || !r.AtEnd()) {

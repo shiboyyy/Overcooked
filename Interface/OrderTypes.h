@@ -17,6 +17,7 @@ struct OrderInfo {
     double remainingSeconds = 0.0;  // 过期归零，完成时冻结。
     int points = 0;
     OrderStatus status = OrderStatus::Active;
+    bool requiresPackaging = false;
 
     // 已交付的剩余时间固定，过期单也不能被后续更新重新激活。
     void updateRemaining(double seconds) {

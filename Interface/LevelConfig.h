@@ -14,6 +14,7 @@ struct OrderSpawn {
     double spawnAtSeconds = 0.0;  // 从开局算起的秒数。
     double lifetimeSeconds = 0.0;  // 有效期须为正。
     int points = 0;  // 成功交付这一张订单的分值，可以是 0。
+    bool requiresPackaging = false;  // 订单系统已支持。正式开局须等 B 提供打包状态。
 
     OrderSpawn() = default;
     OrderSpawn(RecipeId recipe, double at, double lifetime, int reward)

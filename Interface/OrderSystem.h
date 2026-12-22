@@ -26,11 +26,18 @@ public:
     // 按生成顺序返回，引用在下次更新前有效。
     virtual const std::vector<OrderInfo>& orders() const = 0;
 
-    // 先拒绝烧焦或未成菜，再匹配最早的同菜有效单。没有有效单时区分超时和错单。
+    // 先拒绝烧焦或未成菜，再匹配菜谱与打包要求均符合的最早有效单。
     // C 传入消费餐盘及食材的回调。匹配后同步调用一次，成功才完成订单。
     // 失败时保留原盘、订单和分数。回调期间忽略重置和计时，拒绝再次交付。
     virtual CommandOutcome tryDeliver(const DishInfo& dish,
                                       const std::function<bool()>& consumePlate) = 0;
+
+    virtual CommandOutcome tryDeliver(const DishInfo& dish,
+                                      const std::function<bool()>& consumePlate,
+                                      bool packaged) {
+        if (packaged) return CommandOutcome::denied(ActionDenialReason::kWrongOrder);
+        return tryDeliver(dish, consumePlate);
+    }
 };
 
 std::unique_ptr<OrderSystem> CreateOrderSystem();

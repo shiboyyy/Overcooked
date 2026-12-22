@@ -7,6 +7,7 @@
 #include "GameSession.h"
 #include "GameSnapshot.h"
 #include "KitchenScene.h"
+#include "LevelEditorScene.h"
 #include "NetSession.h"
 #include "Recipe.h"
 
@@ -157,7 +158,7 @@ void AddFoodIcon(Node& parent, const char* path, float size, float x, float y) {
 struct Hud {
     Node* root = nullptr;
     Node* overlay = nullptr;
-    bool overlayIsResult = false;  // 当前弹窗是结算页（false 表示暂停页）
+    bool overlayIsResult = false;
     Menu* pauseButton = nullptr;
     Label* stats = nullptr;
     Label* combo = nullptr;
@@ -285,10 +286,14 @@ public:
         const auto self = shared_from_this();
         AddButton(*scene, "Play  (Solo / 2 Players Co-op)", x, size.height * 0.52f,
             [self](Ref*) { self->openLevelSelect(); });
-        AddButton(*scene, "LAN Multiplayer", x, size.height * 0.42f,
+#if CC_TARGET_PLATFORM == CC_PLATFORM_WIN32
+        // 本轮联机交付面向两台 Windows 电脑。其他平台仍可进入本地玩法。
+        AddButton(*scene, "Windows LAN", x, size.height * 0.42f,
             [self](Ref*) { self->openLanMenu(); });
-        AddText(*scene, "WASD to move  |  Space to interact", 16, x, size.height * 0.33f);
-        AddText(*scene, "Co-op player 2: Arrow keys to move, Enter to interact", 15, x, size.height * 0.29f);
+#endif
+        AddButton(*scene, "Level editor", x, size.height * 0.32f,
+            [self](Ref*) { self->openLevelEditor(); });
+        AddText(*scene, "P1: WASD + Space    |    P2: Arrows + Enter", 15, x, size.height * 0.245f);
         AddButton(*scene, "Quit", x, size.height * 0.19f,
             [](Ref*) { Director::getInstance()->end(); });
         AddText(*scene, "At Plate, press Space twice with empty hands to set down a new plate.", 13, x, size.height * 0.09f);
@@ -373,7 +378,15 @@ public:
         auto* root = Node::create();
         hud_.root = root;
         auto* background = EventListenerCustom::create("overcooked.background", [this](EventCustom*) {
-            if (kitchen_ && session_) setPauseMenuVisible(true, *session_);
+            if (!kitchen_ || !session_) return;
+            if (clientSession_) {
+                // 客机切后台只停本机角色。动画恢复后，由主机快照决定是否继续。
+                kitchen_->SetPaused(true);
+                clientSession_->setMovement(PlayerCommand());
+                clientSession_->advance(0.0);
+            } else {
+                setPauseMenuVisible(true, *session_);
+            }
         });
         parent.getEventDispatcher()->addEventListenerWithSceneGraphPriority(background, root);
         parent.addChild(root, 20);
@@ -431,7 +444,7 @@ public:
         }
         SetText(*hud_.stats, Seconds(state.remainingSeconds) + "   " +
                 std::to_string(state.score) + " / " + std::to_string(state.targetScore));
-        // 最后 10 秒时间变红，提醒玩家快结束了
+        // 和 develop 一致，最后十秒用红色提醒。
         hud_.stats->setColor(state.remainingSeconds <= 10.0 ? Color3B(255, 110, 110)
                                                             : Color3B(255, 255, 255));
         if (state.comboCount >= 2) {
@@ -464,12 +477,13 @@ public:
         const auto phase = session.snapshot().phase;
         if (visible && !hud_.overlay && phase == RoundPhase::Running) {
             session.pause();
-            openOverlay(nullptr);
-        } else if (!visible && hud_.overlay && !hud_.overlayIsResult &&
-                   phase != RoundPhase::Finished) {
+            if (!clientSession_) openOverlay(nullptr);
+        } else if (!visible && hud_.overlay && !hud_.overlayIsResult && phase == RoundPhase::Paused) {
             session.resume();
-            hud_.closeOverlay();
-            kitchen_->SetPaused(false);
+            if (!clientSession_) {
+                hud_.closeOverlay();
+                kitchen_->SetPaused(false);
+            }
         }
     }
 
@@ -483,22 +497,35 @@ public:
         }
         const auto state = session.snapshot();
         if (state.phase == RoundPhase::Finished && state.roundId == result.roundId) {
-            if (hud_.overlay && !hud_.overlayIsResult) {
-                hud_.closeOverlay();  // 暂停页让位给结算页
-            }
-            if (hud_.overlay) {
-                return;
-            }
+            if (hud_.overlay) hud_.closeOverlay();
             shownResultRound_ = result.roundId;
             openOverlay(&result);
         }
     }
 
 private:
+    void openLevelEditor() {
+        auto self = shared_from_this();
+        auto* editor = CreateLevelEditorScene(editorDraft_,
+            [self](const LevelConfig& level) {
+                if (!self->startKitchen(level, *self->localSession_)) return false;
+                self->editorDraft_ = level;
+                self->playingEditorDraft_ = true;
+                return true;
+            },
+            [self] { self->showMainMenu(); });
+        if (editor) Director::getInstance()->replaceScene(editor);
+    }
+
     void openLevelSelect() {
         // 联机客户端没有选关权：回去就等于离开联机
         if (clientSession_) {
             showMainMenu();
+            return;
+        }
+        if (playingEditorDraft_) {
+            stopKitchen();
+            openLevelEditor();
             return;
         }
         showLevelSelect(DefaultLevels(), *session_);
@@ -515,6 +542,8 @@ private:
             kitchen_ = nullptr;
         }
         shownResultRound_ = kNoRound;
+        requestedRestartRound_ = kNoRound;
+        playingEditorDraft_ = false;
     }
 
     // 离开联机：把联机会话收掉，回到本地会话
@@ -577,28 +606,25 @@ private:
             showMainMenu();
             return;
         }
+        if (hostSession_ || clientSession_) {
+            // 两端都能发请求，等房主快照确认之后再改变弹窗。
+            if (state.phase == RoundPhase::Paused && !hud_.overlay) {
+                openOverlay(nullptr);
+            } else if (state.phase == RoundPhase::Running && kitchen_->IsPaused()) {
+                const bool sameResult = hud_.overlayIsResult && shownResultRound_ == state.roundId;
+                if (!sameResult) {
+                    if (hud_.overlay) hud_.closeOverlay();
+                    kitchen_->SetPaused(false);
+                    hud_.message("");
+                }
+            }
+        }
         // 先更新上一条提示，再显示本帧的新结果，让新提示完整保留 3 秒。
         hud_.updateFeedback(delta);
         if (outcome && state.phase == RoundPhase::Running) {
             showActionFeedback(*outcome);
         }
         refreshHud(state);
-        // 联机时弹窗跟着主机快照走：
-        //   主机暂停了       -> 这边也弹出暂停页（不重复调 pause）
-        //   主机继续 / 重开了 -> 把暂停页收起来接着玩
-        //   新的一局开始了   -> 旧的结算页也收起来
-        if (kitchen_) {
-            if (state.phase == RoundPhase::Paused && !hud_.overlay) {
-                kitchen_->SetPaused(true);
-                openOverlay(nullptr);
-            } else if (state.phase == RoundPhase::Running && hud_.overlay) {
-                const bool staleResult = hud_.overlayIsResult && state.roundId != shownResultRound_;
-                if (!hud_.overlayIsResult || staleResult) {
-                    hud_.closeOverlay();
-                    kitchen_->SetPaused(false);
-                }
-            }
-        }
         RoundResult result;
         if (state.phase == RoundPhase::Finished && session_->tryGetResult(result)) {
             showResult(result, *session_);
@@ -612,7 +638,7 @@ private:
         const float x = size.width / 2;
         auto* panel = LayerColor::create(Color4B(11, 19, 31, 240), size.width, size.height);
         hud_.overlay = panel;
-        hud_.overlayIsResult = (result != nullptr);
+        hud_.overlayIsResult = result != nullptr;
         hud_.root->addChild(panel, 1);
         hud_.pauseButton->setVisible(false);
         if (result) {
@@ -629,7 +655,8 @@ private:
         }
         AddButton(*panel, result ? "Play again" : "Restart round", x, size.height * 0.42f,
             [this](Ref*) { restartFromOverlay(); });
-        AddButton(*panel, "Level select", x, size.height * 0.32f,
+        const char* backLabel = clientSession_ ? "Leave game" : (playingEditorDraft_ ? "Level editor" : "Level select");
+        AddButton(*panel, backLabel, x, size.height * 0.32f,
             [this](Ref*) { openLevelSelect(); });
     }
 
@@ -638,6 +665,8 @@ private:
         if (!kitchen_ || !hud_.overlay) {
             return;
         }
+        const RoundId currentRound = session_->snapshot().roundId;
+        if (clientSession_ && currentRound == requestedRestartRound_) return;
         if (!session_->restartLevel()) {
             // 沿用同一条提示，连续失败也不会叠加文字节点。
             if (!hud_.overlay->getChildByName("restartError")) {
@@ -647,6 +676,11 @@ private:
             return;
         }
 
+        if (clientSession_) {
+            // 点一次就等房主回新局号，连点不会重复发重开请求。
+            requestedRestartRound_ = currentRound;
+            return;
+        }
         // 新局已经是 Running。只恢复场景输入，避免把“重开”当作“继续”。
         hud_.closeOverlay();
         hud_.message("");
@@ -664,14 +698,14 @@ private:
         const auto size = scene->getContentSize();
         const float x = size.width / 2;
         AddFoodIcon(*scene, "icons/globe.png", 52, x - 190, size.height * 0.80f);
-        AddText(*scene, "LAN Multiplayer", 38, x, size.height * 0.80f);
+        AddText(*scene, "Windows LAN", 38, x, size.height * 0.80f);
         AddFoodIcon(*scene, "icons/gamepad.png", 52, x + 190, size.height * 0.80f);
         auto self = shared_from_this();
         AddButton(*scene, "Host a game (you are Player 1)", x, size.height * 0.56f,
             [self](Ref*) { self->startHosting(); });
         AddButton(*scene, "Join a game (you are Player 2)", x, size.height * 0.44f,
             [self](Ref*) { self->showJoinScreen(); });
-        AddText(*scene, "Both computers should be on the same network.", 15, x, size.height * 0.30f);
+        AddText(*scene, "Same game version and local network on both Windows PCs.", 15, x, size.height * 0.30f);
         AddText(*scene, "Testing on one PC: host in one window, join 127.0.0.1 in another.", 14, x, size.height * 0.26f);
         AddButton(*scene, "Back", x, 90, [self](Ref*) { self->showMainMenu(); });
         Director::getInstance()->replaceScene(scene);
@@ -801,6 +835,13 @@ private:
 
     // 控制器由当前场景的回调持有，场景由 Director 管理。
     std::unique_ptr<GameSession> localSession_ = CreateGameSession();
+    LevelConfig editorDraft_ = [] {
+        auto level = DefaultLevels().front();
+        level.displayName = "Custom kitchen";
+        return level;
+    }();
+    bool playingEditorDraft_ = false;
+    RoundId requestedRestartRound_ = kNoRound;
     std::unique_ptr<NetHostSession> hostSession_;
     std::unique_ptr<NetClientSession> clientSession_;
     GameSession* session_ = localSession_.get();

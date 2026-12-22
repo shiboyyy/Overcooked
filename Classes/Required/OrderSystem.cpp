@@ -36,6 +36,12 @@ public:
 
     CommandOutcome tryDeliver(const DishInfo& dish,
                               const std::function<bool()>& consumePlate) override {
+        return tryDeliver(dish, consumePlate, false);
+    }
+
+    CommandOutcome tryDeliver(const DishInfo& dish,
+                              const std::function<bool()>& consumePlate,
+                              bool packaged) override {
         if (clearingPlate_) {
             return CommandOutcome::denied(ActionDenialReason::kConsumeFailed);
         }
@@ -48,7 +54,8 @@ public:
         // 默认是错单。若见到同菜过期单且最终没找到有效单，才提示超时。
         auto failure = ActionDenialReason::kWrongOrder;
         for (auto& order : orders_) {
-            if (order.recipeId != dish.recipeId || order.status == OrderStatus::Delivered) {
+            if (order.recipeId != dish.recipeId || order.requiresPackaging != packaged ||
+                order.status == OrderStatus::Delivered) {
                 continue;
             }
             if (order.status == OrderStatus::Expired) {
@@ -101,6 +108,7 @@ private:
                 order.creationSequence = static_cast<std::uint32_t>(i + 1);
                 order.recipeId = spawn.recipeId;
                 order.points = spawn.points;
+                order.requiresPackaging = spawn.requiresPackaging;
                 orders_.push_back(order);
             }
             orders_[i].updateRemaining(spawn.deadline() - elapsed_);

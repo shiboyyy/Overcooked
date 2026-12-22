@@ -62,7 +62,7 @@ Cocos2d-x 4.0 + C++ 实现的俯视角限时厨房游戏，程序设计范式期
 | 按钮 | 作用 |
 |---|---|
 | `Play (Solo / 2 Players Co-op)` | 进选关界面（单人 / 同屏双人） |
-| `LAN Multiplayer` | 进局域网联机菜单（开房间 / 加入） |
+| `Windows LAN` | 进局域网联机菜单（开房间 / 加入） |
 | `Quit` | 退出游戏 |
 
 ### 2.3 选关界面
@@ -73,8 +73,8 @@ Cocos2d-x 4.0 + C++ 实现的俯视角限时厨房游戏，程序设计范式期
 
 ### 2.4 局域网联机（两个人两台电脑）
 
-1. 两台电脑连**同一个局域网**。
-2. 两台都打开游戏，主菜单点 `LAN Multiplayer`：
+1. 两台 Windows 电脑连接**同一个局域网**，打开同一构建版本（联机协议 2）。
+2. 两台都打开游戏，主菜单点 `Windows LAN`：
    - **主机**点 `Host a game (you are Player 1)`，屏幕会显示本机 IP 和端口 `27420`；
    - **客户端**点 `Join a game (you are Player 2)`，用键盘把默认的 `127.0.0.1` 改成主机的 IP（数字键输入数字、`.` 输入点、`Backspace` 删除、`Enter` 或点 `Connect` 连接）。
 3. 客户端显示 `Connected! Waiting for the host to choose a kitchen...`；主机会自动进入选关界面，主机点一张关卡卡片，两边同时进厨房（固定 2 人）。
@@ -259,7 +259,7 @@ pixelY = (rows - row - 0.5) * kTileSize
 - **端口**：默认 `27420`。Windows 下用 `SO_EXCLUSIVEADDRUSE` 独占绑定 —— 端口被占就直接报错，不会「假装绑定成功却收不到连接」。选 27420 是因为 27015 常被苹果手机助手类软件占用。
 - **防火墙**：第一次运行时 Windows 会弹窗问是否允许访问网络，要点「允许」。
 
-**联机时的暂停 / 重开**：任意一边点 `Pause`，两边的画面会同时弹出暂停页；任意一边点 `Resume` 两边一起继续；`Restart round` / `Level select` 也是两边同步生效（都是通过主机的快照驱动的）。
+**联机时的暂停与重开**。两端都可点 Pause、Resume 或 Restart round，主机确认后两边同步。客机点 Leave game 离房，主机点 Level select 返回选关。源码清单见 [C 组选做联调说明](docs/C-Optional-Integration.md)。
 
 **目前的限制**：只支持 1 主机 + 1 客户端（2 人）；没有断线重连（掉线回主菜单）；没有加密，只适合在信任的局域网里玩。完整清单和后续做法见 `docs/Enhancement.md` 第 11 节。
 

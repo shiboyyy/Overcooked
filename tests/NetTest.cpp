@@ -62,10 +62,11 @@ static void TestProtocol() {
     cmd.move = MoveDir::kUpLeft;
     cmd.interactPressed = true;
     cmd.sequence = 42;
-    auto cmdBytes = net::EncodeCommand(cmd);
+    auto cmdBytes = net::EncodeCommand(cmd, 11);
     PlayerCommand cmdBack;
-    Check(net::DecodeCommand(cmdBytes.data(), cmdBytes.size(), cmdBack) &&
-          cmdBack.player == 2 && cmdBack.move == MoveDir::kUpLeft &&
+    RoundId decodedRound = kNoRound;
+    Check(net::DecodeCommand(cmdBytes.data(), cmdBytes.size(), cmdBack, decodedRound) &&
+          decodedRound == 11 && cmdBack.player == 2 && cmdBack.move == MoveDir::kUpLeft &&
           cmdBack.interactPressed && cmdBack.sequence == 42, "指令编码往返一致");
 
     // 操作结果
@@ -165,6 +166,19 @@ static void TestLoopback() {
     }
     Check(gotOutcome, "客户端收到主机回传的操作结果");
 
+    // 正式 UI 由房主操作暂停，同时清除客机此前的持续移动。
+    host.pause();
+    const auto frozen = host.snapshot();
+    Pump(host, client, 16, 0.05);
+    Check(client.snapshot().phase == RoundPhase::Paused &&
+          client.snapshot().remainingSeconds == frozen.remainingSeconds,
+          "主机暂停后客户端看到相同状态，剩余时间冻结");
+    host.resume();
+    Pump(host, client, 16, 0.05);
+    Check(client.snapshot().phase == RoundPhase::Running, "主机继续时客户端收到运行状态");
+    Check(host.snapshot().players[1].position.x == frozen.players[1].position.x,
+          "继续时不会沿用客机暂停前的方向");
+
     // 客户端请求暂停 / 继续
     client.pause();
     for (int i = 0; i < 60 && host.snapshot().phase != RoundPhase::Paused; ++i) Pump(host, client, 1);
@@ -185,6 +199,14 @@ static void TestLoopback() {
     }
     Check(restarted, "客户端请求重开后拿到新一局的快照");
     Check(host.snapshot().score == 0 && client.snapshot().score == 0, "重开后两边分数都清零");
+
+    // 房主重开后，客机尚未收到新局号时发送的交互仍带旧局号。
+    Check(host.restartLevel(), "主机可以重开");
+    inter.sequence = 99;
+    client.submit(inter);
+    Pump(host, client, 16, 0.05);
+    Check(!client.takePendingOutcome(outcome), "重开前一局的交互被丢弃");
+    Check(client.snapshot().roundId == host.snapshot().roundId, "主机和客机使用同一新局号");
 
     // 客户端退出：主机断开
     client.leaveLevel();

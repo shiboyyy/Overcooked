@@ -40,6 +40,8 @@ void NetHostSession::DisconnectClient() {
     client_.Close();
     hasClient_ = false;
     remoteMove_ = PlayerCommand();
+    remoteMove_.player = 2;
+    inner_->setMovement(remoteMove_);
 }
 
 void NetHostSession::PollNetwork() {
@@ -67,17 +69,28 @@ void NetHostSession::PollNetwork() {
         client_.Close();
         hasClient_ = false;
         remoteMove_ = PlayerCommand();
+        remoteMove_.player = 2;
+        inner_->setMovement(remoteMove_);
         return;
     }
     for (const auto& message : inbox) {
         switch (static_cast<net::MessageType>(message.type)) {
             case net::MessageType::kHello:
-                break;  // 报到，不需要回什么
+                if (message.payload.size() != 2 ||
+                    ((static_cast<unsigned int>(message.payload[0]) << 8) | message.payload[1])
+                        != net::kProtocolVersion) {
+                    DisconnectClient();
+                    return;
+                }
+                break;
             case net::MessageType::kInput: {
                 PlayerCommand command;
-                if (!net::DecodeCommand(message.payload.data(), message.payload.size(), command)) {
+                RoundId roundId = kNoRound;
+                if (!net::DecodeCommand(message.payload.data(), message.payload.size(), command, roundId)) {
                     break;
                 }
+                const auto state = inner_->snapshot();
+                if (state.phase != RoundPhase::Running || state.roundId != roundId) break;
                 command.player = 2;  // 客户端永远操作 2 号玩家
                 remoteMove_ = command;
                 remoteMove_.interactPressed = false;
@@ -89,17 +102,13 @@ void NetHostSession::PollNetwork() {
                 break;
             }
             case net::MessageType::kPauseRequest:
-                inner_->pause();
-                SendSnapshot();
+                pause();
                 break;
             case net::MessageType::kResumeRequest:
-                inner_->resume();
-                SendSnapshot();
+                resume();
                 break;
             case net::MessageType::kRestartRequest:
-                if (inner_->restartLevel()) {
-                    SendSnapshot();
-                }
+                restartLevel();
                 break;
             case net::MessageType::kLeave:
                 DisconnectClient();
@@ -170,6 +179,7 @@ CommandOutcome NetHostSession::submit(const PlayerCommand& command) {
 }
 
 void NetHostSession::pause() {
+    remoteMove_ = PlayerCommand();
     inner_->pause();
     SendSnapshot();
 }
@@ -182,6 +192,7 @@ void NetHostSession::resume() {
 bool NetHostSession::restartLevel() {
     const bool ok = inner_->restartLevel();
     if (ok) {
+        remoteMove_ = PlayerCommand();
         SendSnapshot();
     }
     return ok;
@@ -248,6 +259,11 @@ void NetClientSession::HandleMessage(const net::TcpSocket::Message& message) {
         case net::MessageType::kSnapshot: {
             GameSnapshot state;
             if (net::DecodeSnapshot(message.payload.data(), message.payload.size(), state)) {
+                if (state.phase != RoundPhase::Running || state.roundId != snapshot_.roundId) {
+                    localMove_ = PlayerCommand();
+                    lastSentMove_ = MoveDir::kNone;
+                    hasPendingOutcome_ = false;
+                }
                 snapshot_ = std::move(state);
             }
             break;
@@ -295,7 +311,7 @@ void NetClientSession::SendCommand(bool interact) {
     command.move = localMove_.move;
     command.interactPressed = interact;
     command.sequence = localMove_.sequence;
-    socket_.Send(static_cast<std::uint8_t>(net::MessageType::kInput), net::EncodeCommand(command));
+    socket_.Send(static_cast<std::uint8_t>(net::MessageType::kInput), net::EncodeCommand(command, snapshot_.roundId));
 }
 
 bool NetClientSession::startLevel(const LevelConfig& /*level*/) {
@@ -309,7 +325,7 @@ void NetClientSession::advance(double deltaSeconds) {
         return;
     }
     // 移动方向变了才发，避免每帧都发重复的数据
-    if (localMove_.move != lastSentMove_) {
+    if (snapshot_.phase == RoundPhase::Running && localMove_.move != lastSentMove_) {
         lastSentMove_ = localMove_.move;
         SendCommand(false);
     }
@@ -334,7 +350,7 @@ const PlayerManager& NetClientSession::playerManager() const {
 }
 
 CommandOutcome NetClientSession::submit(const PlayerCommand& command) {
-    if (!connected_) {
+    if (!connected_ || snapshot_.phase != RoundPhase::Running) {
         return CommandOutcome::denied(ActionDenialReason::kGameNotRunning);
     }
     localMove_.sequence = command.sequence;
