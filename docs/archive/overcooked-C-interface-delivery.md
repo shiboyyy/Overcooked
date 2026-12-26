@@ -1,3 +1,5 @@
+> 历史记录，仅反映当时的开发状态。当前接口见[模块接口说明](../模块接口说明.md)。
+
 # 《overcooked》C 组员必做接口交付清单
 
 本次交付供 A、B、C 对接单人模式的必做功能，包含关卡、订单、计分、对局和界面的 C++ 头文件。接口已给出，具体功能将在 `.cpp` 中实现。联机等选做功能另行交付。
@@ -6,13 +8,13 @@
 
 | 文件 | 组员拿来做什么 |
 |---|---|
-| [OvercookedInterfaces.h](OvercookedInterfaces.h) | 联调代码的统一引用入口，按 A、B、C 分组列出依赖及用途。 |
-| [LevelConfig.h](LevelConfig.h) | 配置一局使用的地图、时长、目标分和出单安排。 |
-| [OrderTypes.h](OrderTypes.h) | 读取订单状态和操作回执，查看是否完成订单以及本次分数变化。 |
-| [OrderSystem.h](OrderSystem.h) | 接入出单、订单计时和交付匹配。 |
-| [GameSession.h](GameSession.h) | 接入开局、每帧更新、提交动作、暂停、重开和退出。 |
-| [GameSnapshot.h](GameSnapshot.h) | 读取角色、工位、物品和订单等对局状态，以及最终结算结果。 |
-| [GameUi.h](GameUi.h) | 接入菜单、选关、订单栏、操作提示、暂停及结算界面。 |
+| [OvercookedInterfaces.h](../../Interface/OvercookedInterfaces.h) | 联调代码的统一引用入口，按 A、B、C 分组列出依赖及用途。 |
+| [LevelConfig.h](../../Interface/LevelConfig.h) | 配置一局使用的地图、时长、目标分和出单安排。 |
+| [OrderTypes.h](../../Interface/OrderTypes.h) | 读取订单状态和操作回执，查看是否完成订单以及本次分数变化。 |
+| [OrderSystem.h](../../Interface/OrderSystem.h) | 接入出单、订单计时和交付匹配。 |
+| [GameSession.h](../../Interface/GameSession.h) | 接入开局、每帧更新、提交动作、暂停、重开和退出。 |
+| [GameSnapshot.h](../../Interface/GameSnapshot.h) | 读取角色、工位、物品和订单等对局状态，以及最终结算结果。 |
+| [GameUi.h](../../Interface/GameUi.h) | 接入菜单、选关、订单栏、操作提示、暂停及结算界面。 |
 | `overcooked-C-interface-delivery.md` | 对照本次交付范围、A/B 依赖和联调验收项。 |
 
 ## 2. C 的三项对接约定

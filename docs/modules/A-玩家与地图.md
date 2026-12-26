@@ -21,7 +21,7 @@
 - 动态工位（小餐车）的时间推算、碰撞与画面
 - 连续出餐奖励（连击，加在 C 的 `GameSession` 里）
 - 图标与界面美化（配合 C 的 `GameUi.cpp`）
-- 新增两套测试、`tools/` 脚本、`docs/Enhancement.md`
+- 新增两套测试、`tools/` 脚本、`docs/archive/Enhancement.md`
 
 ## 2. 文件清单
 
@@ -60,14 +60,14 @@
 | `EnhancementTest.cpp` | 新地图、动态工位、烤箱、新菜谱、连击、双人、关卡校验 | 58 项全过 |
 | `NetTest.cpp` | 序列化往返、坏数据、本机回环联机全流程 | 29 项全过 |
 
-另外 9 套（`ItemManagerTest`、`RecipeTest`、`StationManagerTest`、`test_gameplay`、`test_kitchen_flow`、`SinglePlayerCookingTest`、`FoodDeliveryTest`、`CookingRecoveryTest`、`DuoSessionTest`）是 B、C 两部分的测试，`test_kitchen_flow.cpp` 这次跟着改了连击分数、烤箱和动态工位。
+完整测试清单见[测试说明](../../tests/README.md)。
 
 ### `tools/` —— 小工具
 
 | 文件 | 干什么 |
 |---|---|
-| `run_tests.sh` | 一键用 g++ 编译并运行 12 套测试 |
-| `make_food_icons.py` | 用 Twemoji 原图合成 6 张新食物图（改图方法也写在 `docs/Enhancement.md` 8.3） |
+| `run_tests.sh` | 一键用 g++ 编译并运行 13 套测试 |
+| `make_food_icons.py` | 用 Twemoji 原图合成 6 张新食物图（改图方法也写在 `docs/archive/Enhancement.md` 8.3） |
 | `lan_smoke_test.ps1` | 开两个窗口自动点菜单 + 按键，验证联机，截图存 `%TEMP%\overcooked_lan_smoke` |
 
 ## 3. 已实现的行为
@@ -90,7 +90,7 @@
 
 **坐标。** 逻辑层用格子坐标 `(col, row)`，左上角 `(0,0)`，`col` 向右、`row` 向下。渲染层是 Cocos2d-x 像素坐标，原点左下、Y 轴向上，换算时翻转行号：
 
-```
+```text
 pixelX = (col + 0.5) * kTileSize
 pixelY = (rows - row - 0.5) * kTileSize
 ```
@@ -126,26 +126,11 @@ pixelY = (rows - row - 0.5) * kTileSize
 | 位掩码 | `localPlayerMask`（`0x1` 主机只控 1 号、`0x2` 客户端只控 2 号、`0x3` 两个都控） |
 | 字节序与位运算 | `NetProtocol.cpp` 的大端序读写（移位 + 按位或）；`NetSocket.cpp` 的地址与端口转换 |
 
-## 6. 编译与验证
 
-环境与构建步骤见 README「构建与运行」。单独验证 A 的部分：
+## 6. 联机与验证
 
-```bash
-bash tools/run_tests.sh
-```
+两端均可请求暂停、继续和重开。主机运行游戏逻辑，客户端发送输入并显示主机快照。仅支持两人，没有断线重连。
 
-最后一行能看到 12 套测试全部 `✅`（`player_manager` 80 项、`enhancement` 58 项、`net` 29 项在输出里）。
+地图取料点由 StationPlacement.providesIngredient 指定食材。新增地图时需检查玩家出生位置、工位编号和每道菜所需的供应点。
 
-双窗口联机冒烟（需要先编译好 Debug 版）：
-
-```powershell
-powershell -ExecutionPolicy Bypass -File tools\lan_smoke_test.ps1
-```
-
-它会把每一步的截图存到 `%TEMP%\overcooked_lan_smoke\`，人工看一眼就知道联机通没通。`docs/screenshots/` 里是这次实际运行的截图。
-
-## 7. 边界与后续
-
-- 联机只支持 2 人、没有断线重连、联机暂停/重开按钮未接（协议与测试已有）。
-- 小餐车换格是「跳」不是「滑」；人正好站在它要去的格子时会叠在一起（不会卡死）。
-- 更完整的限制清单和以后的做法见 `docs/Enhancement.md` 第 11 节。
+参见[环境配置指南](../环境配置指南.md)与[测试说明](../../tests/README.md)。

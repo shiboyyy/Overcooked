@@ -1,10 +1,12 @@
+> 历史记录，仅反映当时的开发状态。当前接口见[模块接口说明](../模块接口说明.md)。
+
 # 最终优化说明 · 联机、新玩法、图标与文档
 
 > 分支：`feature/enhance`（基于 `develop`，已合并 `feature/order-game` 和 `feature/cooking`）
 > 负责人：A（汪舒琪）
 > 内容：在三个人原来的功能（A 的移动/地图/场景、B 的食材/工位/菜谱、C 的订单/流程/界面）之上做的一次整体加强
 >
-> **注意**：之后还有一轮「界面美化、全中文化、规则修正」，逐项记录在 [`Polish-Log.md`](Polish-Log.md)（含改前 / 改后对照、验证记录）。本文档里写的英文按钮 / 工位名、旧规则和 `docs/screenshots/` 的截图，都是那一轮之前的界面；那一轮改了什么见本文档第 13 节。
+> **注意**：之后还有一轮「界面美化、全中文化、规则修正」，逐项记录在 [`Polish-Log.md`](../archive/Polish-Log.md)（含改前 / 改后对照、验证记录）。本文档里写的英文按钮 / 工位名、旧规则和 `docs/screenshots/` 的截图，都是那一轮之前的界面；那一轮改了什么见本文档第 13 节。
 
 ## 0. 一句话总结
 
@@ -105,7 +107,7 @@
 
 ### 2.4 联机时的暂停、重开与继续
 
-本地联调版使用联机协议 2，操作消息带局号。两端使用同一构建版本。分支和源码对照见 [C 组选做联调说明](C-Optional-Integration.md)。
+本地联调版使用联机协议 2，操作消息带局号。两端使用同一构建版本。分支和源码对照见 [C 组选做联调说明](../archive/C-Optional-Integration.md)。
 
 - 任意一边点右侧栏底部的 `Pause` 都会让主机把对局暂停并广播出去，两边同时弹出暂停页，可继续或重开。
 - 任意一边点 `Resume`，两边一起继续；点 `Restart round`，主机重开同一关，两边一起回到新的一局；客机点 Leave game 回主菜单并通知主机，主机点 Level select 返回选关。
@@ -178,7 +180,7 @@
 | `V` | 出餐口 | `X` | 垃圾桶 |
 | `1` `2` | 1 号 / 2 号玩家出生点 | **`M` `n`** | **小餐车的第一格 / 第二格（成对出现）** |
 
-> 后来修规则时又加了字符 `=`：**静止的普通台面**（能放盘子、放食材，端着盘子也能对着它装盘），四张地图最下面一行、垃圾桶两侧都有几块。见 [`Polish-Log.md`](Polish-Log.md) 第 1 节。
+> 后来修规则时又加了字符 `=`：**静止的普通台面**（能放盘子、放食材，端着盘子也能对着它装盘），四张地图最下面一行、垃圾桶两侧都有几块。见 [`Polish-Log.md`](../archive/Polish-Log.md) 第 1 节。
 
 ---
 
@@ -252,7 +254,7 @@
 
 ### 8.1 界面变化
 
-> 下表是这一轮（界面美化之前）的界面。之后的界面重做（背景图、圆角按钮、纸卡订单、全中文文案）见 [`Polish-Log.md`](Polish-Log.md) 第 6、7 节。
+> 下表是这一轮（界面美化之前）的界面。之后的界面重做（背景图、圆角按钮、纸卡订单、全中文文案）见 [`Polish-Log.md`](../archive/Polish-Log.md) 第 6、7 节。
 
 | 位置 | 变化 |
 |---|---|
@@ -279,7 +281,7 @@
   - `toasted_burger.png`：汉堡 + 火苗角标；
   - `toasted_deluxe.png`：汉堡 + 火苗 + 生菜 + 番茄四个角标。
   - 这 6 张不是手画的，是 `tools/make_food_icons.py`（Python + Pillow）合成的，脚本就在仓库里，想改角标位置、大小改那几个数字重跑一遍就行。
-- `Resources/ui/` 里的 **33 张** 界面贴图（主菜单 / 选关背景、九宫格按钮与面板、弹窗、关卡卡片、侧栏底板、9 种工位底座、地板与墙、进度条、光晕 / 高亮 / 光环 / 影子）是后来界面美化时**原创**的，由 `tools/make_ui_assets.py` 用 Python PIL 生成，不含第三方素材；详见 [`Polish-Log.md`](Polish-Log.md) 第 5 节。
+- `Resources/ui/` 里的 **33 张** 界面贴图（主菜单 / 选关背景、九宫格按钮与面板、弹窗、关卡卡片、侧栏底板、9 种工位底座、地板与墙、进度条、光晕 / 高亮 / 光环 / 影子）是后来界面美化时**原创**的，由 `tools/make_ui_assets.py` 用 Python PIL 生成，不含第三方素材；详见 [`Polish-Log.md`](../archive/Polish-Log.md) 第 5 节。
 
 ### 8.3 怎么自己改图 / 换图（一步步来）
 
@@ -387,7 +389,7 @@ bash tools/run_tests.sh
 | **enhancement（新）** | `tests/EnhancementTest.cpp` | 58 项全过 |
 | **net（新）** | `tests/NetTest.cpp` | 29 项全过 |
 
-> 界面美化 / 全中文化 / 规则修正之后又跑了一遍：逻辑测试（除 `net` 外 11 套）全部通过；`net` 套件在 Linux 沙盒里因缺 Windows 的 `ws2_32` 编译不过（在 Windows 上照常）。逐次记录见 [`Polish-Log.md`](Polish-Log.md) 第 8 节。
+> 界面美化 / 全中文化 / 规则修正之后又跑了一遍：逻辑测试（除 `net` 外 11 套）全部通过；`net` 套件在 Linux 沙盒里因缺 Windows 的 `ws2_32` 编译不过（在 Windows 上照常）。逐次记录见 [`Polish-Log.md`](../archive/Polish-Log.md) 第 8 节。
 
 `tests/EnhancementTest.cpp` 测了这些：
 
@@ -451,7 +453,7 @@ bash tools/run_tests.sh
 
 这次最终优化（联机、同屏双人、新地图/关卡、烤箱与芝士、动态餐车、连击、图标、测试和文档）是在 AI 编程助手（Claude）的协助下完成的。涉及的新增和修改文件就是上面第 9 节列的那些；使用的对话记录按要求随作业单独提交。
 
-之后的界面美化、全中文化与规则修正（记录见 [`Polish-Log.md`](Polish-Log.md)）同样由 AI 编程助手（Claude）协助完成：`Resources/ui/` 贴图与 `tools/make_ui_assets.py`、`Classes/Required/GameUi.cpp` 重写、`Classes/KitchenScene.cpp` 重做，以及 `StationManager` / `Kitchen` / `OrderSystem` / `GameSession` 里的规则修正。
+之后的界面美化、全中文化与规则修正（记录见 [`Polish-Log.md`](../archive/Polish-Log.md)）同样由 AI 编程助手（Claude）协助完成：`Resources/ui/` 贴图与 `tools/make_ui_assets.py`、`Classes/Required/GameUi.cpp` 重写、`Classes/KitchenScene.cpp` 重做，以及 `StationManager` / `Kitchen` / `OrderSystem` / `GameSession` 里的规则修正。
 
 其余模块（B 的食材/工位/菜谱、C 的订单/流程/界面）的说明见 `docs/B-Cooking.md`、`docs/B-Serving-Update.md`、`docs/Integration-5.10.4.md`、`Interface/overcooked-C-interface-delivery.md`。
 
@@ -459,7 +461,7 @@ bash tools/run_tests.sh
 
 ## 13. 后续一轮：界面美化、全中文化、规则修正
 
-这一轮不在本文档里展开，逐项记录（改前 / 改后对照、涉及文件、验证记录、本机还要做的事）都在 [`Polish-Log.md`](Polish-Log.md)。这里只列要点：
+这一轮不在本文档里展开，逐项记录（改前 / 改后对照、涉及文件、验证记录、本机还要做的事）都在 [`Polish-Log.md`](../archive/Polish-Log.md)。这里只列要点：
 
 | 事项 | 要点 |
 |---|---|
