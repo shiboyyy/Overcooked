@@ -39,12 +39,10 @@ namespace overcooked {
         bool success = false;
 
         // 玩家侧失败原因，由 A 提供
-        PlayerDenialReason playerReason =
-            PlayerDenialReason::kNone;
+        PlayerDenialReason playerReason = PlayerDenialReason::kNone;
 
         // 其他操作失败原因
-        ActionDenialReason actionReason =
-            ActionDenialReason::kNone;
+        ActionDenialReason actionReason = ActionDenialReason::kNone;
     };
 
 } // namespace overcooked

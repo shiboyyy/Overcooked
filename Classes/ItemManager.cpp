@@ -30,8 +30,7 @@ namespace overcooked
 
  
     // 创建食材
-    ItemId ItemManager::CreateIngredient(
-        IngredientKind ingredient)
+    ItemId ItemManager::CreateIngredient(IngredientKind ingredient)
     {
         // 检查食材类型是否合法（新增芝士）
         if (ingredient != IngredientKind::Bun &&
@@ -175,8 +174,7 @@ namespace overcooked
 
         if (it == items.end())
         {
-            result.actionReason =
-                ActionDenialReason::kInvalidItem;
+            result.actionReason = ActionDenialReason::kInvalidItem;
             return result;
         }
 
@@ -184,33 +182,28 @@ namespace overcooked
 
         if (item.kind != ItemKind::Ingredient)
         {
-            result.actionReason =
-                ActionDenialReason::kWrongItem;
+            result.actionReason = ActionDenialReason::kWrongItem;
             return result;
         }
 
         // 已经装盘的食材不能继续单独加工
         if (IsIngredientInPlate(id))
         {
-            result.actionReason =
-                ActionDenialReason::kWrongItem;
+            result.actionReason = ActionDenialReason::kWrongItem;
 
             return result;
         }
 
         // 只有生菜和番茄可以切配
-        if (item.ingredient != IngredientKind::Lettuce &&
-            item.ingredient != IngredientKind::Tomato)
+        if (item.ingredient != IngredientKind::Lettuce && item.ingredient != IngredientKind::Tomato)
         {
-            result.actionReason =
-                ActionDenialReason::kWrongIngredient;
+            result.actionReason = ActionDenialReason::kWrongIngredient;
             return result;
         }
 
         if (item.cutState == CutState::Chopped)
         {
-            result.actionReason =
-                ActionDenialReason::kAlreadyChopped;
+            result.actionReason = ActionDenialReason::kAlreadyChopped;
             return result;
         }
 
@@ -229,8 +222,7 @@ namespace overcooked
 
         if (it == items.end())
         {
-            result.actionReason =
-                ActionDenialReason::kInvalidItem;
+            result.actionReason = ActionDenialReason::kInvalidItem;
             return result;
         }
 
@@ -238,40 +230,34 @@ namespace overcooked
 
         if (item.kind != ItemKind::Ingredient)
         {
-            result.actionReason =
-                ActionDenialReason::kWrongItem;
+            result.actionReason = ActionDenialReason::kWrongItem;
             return result;
         }
 
         // 已经装盘的食材不能继续单独加工
         if (IsIngredientInPlate(id))
         {
-            result.actionReason =
-                ActionDenialReason::kWrongItem;
+            result.actionReason = ActionDenialReason::kWrongItem;
 
             return result;
         }
 
         // 肉饼在炉灶上煎熟，面包胚在烤箱里烤香；其他食材不能加热
-        if (item.ingredient != IngredientKind::Patty &&
-            item.ingredient != IngredientKind::Bun)
+        if (item.ingredient != IngredientKind::Patty && item.ingredient != IngredientKind::Bun)
         {
-            result.actionReason =
-                ActionDenialReason::kWrongIngredient;
+            result.actionReason = ActionDenialReason::kWrongIngredient;
             return result;
         }
 
         if (item.heatState == HeatState::Burnt)
         {
-            result.actionReason =
-                ActionDenialReason::kBurnt;
+            result.actionReason = ActionDenialReason::kBurnt;
             return result;
         }
 
         if (item.heatState == HeatState::Cooked)
         {
-            result.actionReason =
-                ActionDenialReason::kAlreadyCooked;
+            result.actionReason = ActionDenialReason::kAlreadyCooked;
             return result;
         }
 
@@ -289,8 +275,7 @@ namespace overcooked
 
         if (it == items.end())
         {
-            result.actionReason =
-                ActionDenialReason::kInvalidItem;
+            result.actionReason = ActionDenialReason::kInvalidItem;
             return result;
         }
 
@@ -298,41 +283,35 @@ namespace overcooked
 
         if (item.kind != ItemKind::Ingredient)
         {
-            result.actionReason =
-                ActionDenialReason::kWrongItem;
+            result.actionReason = ActionDenialReason::kWrongItem;
             return result;
         }
 
         // 已经装盘的食材不能继续单独加工
         if (IsIngredientInPlate(id))
         {
-            result.actionReason =
-                ActionDenialReason::kWrongItem;
+            result.actionReason = ActionDenialReason::kWrongItem;
 
             return result;
         }
 
         // 炉灶上的肉饼、烤箱里的面包胚都会烧焦
-        if (item.ingredient != IngredientKind::Patty &&
-            item.ingredient != IngredientKind::Bun)
+        if (item.ingredient != IngredientKind::Patty && item.ingredient != IngredientKind::Bun)
         {
-            result.actionReason =
-                ActionDenialReason::kWrongIngredient;
+            result.actionReason = ActionDenialReason::kWrongIngredient;
             return result;
         }
 
         if (item.heatState == HeatState::Burnt)
         {
-            result.actionReason =
-                ActionDenialReason::kBurnt;
+            result.actionReason = ActionDenialReason::kBurnt;
             return result;
         }
 
         // 必须先煎熟/烤好，才能进入烧焦状态
         if (item.heatState != HeatState::Cooked)
         {
-            result.actionReason =
-                ActionDenialReason::kWrongItem;
+            result.actionReason = ActionDenialReason::kWrongItem;
             return result;
         }
 
@@ -383,8 +362,7 @@ namespace overcooked
     }
 
     // 查询餐盘内容
-    const PlateContents* ItemManager::GetPlateContents(
-        ItemId plateId) const
+    const PlateContents* ItemManager::GetPlateContents(ItemId plateId) const
     {
         auto it = plates.find(plateId);
 
@@ -397,14 +375,12 @@ namespace overcooked
     }
 
     // 判断食材是否已经装盘
-    bool ItemManager::IsIngredientInPlate(
-        ItemId ingredientId) const
+    bool ItemManager::IsIngredientInPlate(ItemId ingredientId) const
     {
         // 遍历所有餐盘
         for (const auto& entry : plates)
         {
-            const auto& ingredients =
-                entry.second.ingredients;
+            const auto& ingredients = entry.second.ingredients;
 
             // 遍历当前餐盘中的食材
             for (size_t i = 0; i < ingredients.size(); i++)
@@ -431,16 +407,14 @@ namespace overcooked
         // 判断两个物品是否存在
         if (plate == nullptr || ingredient == nullptr)
         {
-            result.actionReason =
-                ActionDenialReason::kInvalidItem;
+            result.actionReason = ActionDenialReason::kInvalidItem;
             return result;
         }
 
         // 判断物品类型是否正确
         if (plate->kind != ItemKind::Plate || ingredient->kind != ItemKind::Ingredient)
         {
-            result.actionReason =
-                ActionDenialReason::kWrongItem;
+            result.actionReason = ActionDenialReason::kWrongItem;
             return result;
         }
 
@@ -449,32 +423,28 @@ namespace overcooked
 
         if (it == plates.end())
         {
-            result.actionReason =
-                ActionDenialReason::kInvalidItem;
+            result.actionReason = ActionDenialReason::kInvalidItem;
             return result;
         }
 
         // 防止同一个食材重复装盘
         if (IsIngredientInPlate(ingredientId))
         {
-            result.actionReason =
-                ActionDenialReason::kDuplicateIngredient;
+            result.actionReason = ActionDenialReason::kDuplicateIngredient;
             return result;
         }
 
         // 烧焦食材不能装盘
         if (ingredient->heatState == HeatState::Burnt)
         {
-            result.actionReason =
-                ActionDenialReason::kBurnt;
+            result.actionReason = ActionDenialReason::kBurnt;
             return result;
         }
 
         // 判断食材是否加工完成
         if (!IsIngredientReady(ingredientId))
         {
-            result.actionReason =
-                ActionDenialReason::kDishIncomplete;
+            result.actionReason = ActionDenialReason::kDishIncomplete;
             return result;
         }
 
@@ -484,8 +454,7 @@ namespace overcooked
         // 判断餐盘是否已满
         if (contents.ingredients.size() >= kMaxPlateIngredients)
         {
-            result.actionReason =
-                ActionDenialReason::kPlateFull;
+            result.actionReason = ActionDenialReason::kPlateFull;
 
             return result;
         }
@@ -493,14 +462,11 @@ namespace overcooked
         // 防止同类食材重复装盘
         for (size_t i = 0; i < contents.ingredients.size(); i++)
         {
-            const ItemState* existing =
-                GetItem(contents.ingredients[i]);
+            const ItemState* existing = GetItem(contents.ingredients[i]);
 
-            if (existing != nullptr &&
-                existing->ingredient == ingredient->ingredient)
+            if (existing != nullptr && existing->ingredient == ingredient->ingredient)
             {
-                result.actionReason =
-                    ActionDenialReason::kDuplicateIngredient;
+                result.actionReason = ActionDenialReason::kDuplicateIngredient;
                 return result;
             }
         }
@@ -519,8 +485,7 @@ namespace overcooked
         const ItemState* plate = GetItem(plateId);
 
         // 判断餐盘是否存在且类型正确
-        if (plate == nullptr ||
-            plate->kind != ItemKind::Plate)
+        if (plate == nullptr || plate->kind != ItemKind::Plate)
         {
             return false;
         }
@@ -537,11 +502,9 @@ namespace overcooked
         // 先检查所有食材是否有效
         for (size_t i = 0; i < contents.ingredients.size(); i++)
         {
-            const ItemState* item =
-                GetItem(contents.ingredients[i]);
+            const ItemState* item = GetItem(contents.ingredients[i]);
 
-            if (item == nullptr ||
-                item->kind != ItemKind::Ingredient)
+            if (item == nullptr || item->kind != ItemKind::Ingredient)
             {
                 return false;
             }

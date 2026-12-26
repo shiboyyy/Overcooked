@@ -45,8 +45,7 @@ namespace overcooked
             }
 
             // 检查工位编号是否重复
-            if (newStations.find(placement.id) !=
-                newStations.end())
+            if (newStations.find(placement.id) != newStations.end())
             {
                 return false;
             }
@@ -72,15 +71,13 @@ namespace overcooked
     }
 
     // 判断工位是否存在
-    bool StationManager::HasStation(
-        StationId id) const
+    bool StationManager::HasStation(StationId id) const
     {
         return stations.find(id) != stations.end();
     }
 
     // 查询指定工位的状态
-    const StationState* StationManager::GetStation(
-        StationId id) const
+    const StationState* StationManager::GetStation(StationId id) const
     {
         auto it = stations.find(id);
 
@@ -93,8 +90,7 @@ namespace overcooked
     }
 
     // 获取可修改的工位状态
-    StationState* StationManager::GetMutableStation(
-        StationId id)
+    StationState* StationManager::GetMutableStation(StationId id)
     {
         auto it = stations.find(id);
 
@@ -120,9 +116,7 @@ namespace overcooked
     }
 
     // 设置食材箱供应的食材种类
-    ActionResult StationManager::SetCrateIngredient(
-        StationId id,
-        IngredientKind ingredient)
+    ActionResult StationManager::SetCrateIngredient(StationId id, IngredientKind ingredient)
     {
         ActionResult result;
 
@@ -131,8 +125,7 @@ namespace overcooked
         // 工位不存在
         if (station == nullptr)
         {
-            result.actionReason =
-                ActionDenialReason::kInvalidStation;
+            result.actionReason = ActionDenialReason::kInvalidStation;
 
             return result;
         }
@@ -140,8 +133,7 @@ namespace overcooked
         // 只有食材箱可以配置供应食材
         if (station->kind != StationKind::kCrate)
         {
-            result.actionReason =
-                ActionDenialReason::kWrongItem;
+            result.actionReason = ActionDenialReason::kWrongItem;
 
             return result;
         }
@@ -153,8 +145,7 @@ namespace overcooked
             ingredient != IngredientKind::Patty &&
             ingredient != IngredientKind::Cheese)
         {
-            result.actionReason =
-                ActionDenialReason::kWrongIngredient;
+            result.actionReason = ActionDenialReason::kWrongIngredient;
 
             return result;
         }
@@ -343,8 +334,7 @@ namespace overcooked
             // 普通台面允许放置食材和餐盘
             case StationKind::kCounter:
             {
-                if (item->kind != ItemKind::Ingredient &&
-                    item->kind != ItemKind::Plate)
+                if (item->kind != ItemKind::Ingredient && item->kind != ItemKind::Plate)
                 {
                     result.actionReason = ActionDenialReason::kWrongItem;
                     return result;
@@ -439,8 +429,7 @@ namespace overcooked
             // 未加热的肉饼，从0秒开始加热
             if (item->heatState == HeatState::Unheated)
             {
-                station->processState =
-                    StationProcessState::Processing;
+                station->processState = StationProcessState::Processing;
             }
 
             // 已煎熟的肉饼，从煎熟时间继续加热
@@ -448,8 +437,7 @@ namespace overcooked
             {
                 station->elapsedTime = kCookTime;
 
-                station->processState =
-                    StationProcessState::Finished;
+                station->processState = StationProcessState::Finished;
             }
 
             // 已烧焦的肉饼不再继续加热
@@ -457,8 +445,7 @@ namespace overcooked
             {
                 station->elapsedTime = kBurnTime;
 
-                station->processState =
-                    StationProcessState::Burnt;
+                station->processState = StationProcessState::Burnt;
             }
         }
 
@@ -563,8 +550,7 @@ namespace overcooked
         // 检查工位是否存在
         if (station == nullptr)
         {
-            result.actionReason =
-                ActionDenialReason::kInvalidStation;
+            result.actionReason = ActionDenialReason::kInvalidStation;
             return result;
         }
 
@@ -961,8 +947,7 @@ namespace overcooked
         }
 
         // 检查手持物品是否有效
-        if (heldItem == kNoItem ||
-            !itemManager.HasItem(heldItem))
+        if (heldItem == kNoItem || !itemManager.HasItem(heldItem))
         {
             result.actionReason = ActionDenialReason::kInvalidItem;
             return result;
@@ -1015,8 +1000,7 @@ namespace overcooked
         }
 
         // 装盘台和普通台面都可以执行装盘操作（台面上放着餐盘即可）
-        if (station->kind != StationKind::kPlateStation &&
-            station->kind != StationKind::kCounter)
+        if (station->kind != StationKind::kPlateStation && station->kind != StationKind::kCounter)
         {
             result.actionReason = ActionDenialReason::kWrongItem;
             return result;
@@ -1194,35 +1178,30 @@ namespace overcooked
         // 检查工位是否存在
         if (station == nullptr)
         {
-            result.actionReason =
-                ActionDenialReason::kInvalidStation;
+            result.actionReason = ActionDenialReason::kInvalidStation;
             return result;
         }
 
         // 只有出餐口可以执行出餐检查
         if (station->kind != StationKind::kServingBin)
         {
-            result.actionReason =
-                ActionDenialReason::kWrongItem;
+            result.actionReason = ActionDenialReason::kWrongItem;
             return result;
         }
 
         // 检查玩家手持物品
-        const ItemState* item =
-            itemManager.GetItem(heldItem);
+        const ItemState* item = itemManager.GetItem(heldItem);
 
         if (item == nullptr)
         {
-            result.actionReason =
-                ActionDenialReason::kInvalidItem;
+            result.actionReason = ActionDenialReason::kInvalidItem;
             return result;
         }
 
         // 必须手持餐盘才能出餐
         if (item->kind != ItemKind::Plate)
         {
-            result.actionReason =
-                ActionDenialReason::kWrongItem;
+            result.actionReason = ActionDenialReason::kWrongItem;
             return result;
         }
 
@@ -1231,8 +1210,7 @@ namespace overcooked
         {
             if (entry.second.itemId == heldItem)
             {
-                result.actionReason =
-                    ActionDenialReason::kWrongItem;
+                result.actionReason = ActionDenialReason::kWrongItem;
                 return result;
             }
         }
@@ -1243,17 +1221,14 @@ namespace overcooked
         // 检查菜品是否烧焦
         if (currentDish.burnt)
         {
-            result.actionReason =
-                ActionDenialReason::kBurnt;
+            result.actionReason = ActionDenialReason::kBurnt;
             return result;
         }
 
         // 检查菜品是否完整
-        if (!currentDish.completed ||
-            currentDish.recipeId == kNoRecipe)
+        if (!currentDish.completed || currentDish.recipeId == kNoRecipe)
         {
-            result.actionReason =
-                ActionDenialReason::kDishIncomplete;
+            result.actionReason = ActionDenialReason::kDishIncomplete;
             return result;
         }
 

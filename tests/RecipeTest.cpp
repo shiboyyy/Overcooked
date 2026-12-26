@@ -32,9 +32,7 @@ void Check(bool condition, const char* name)
 }
 
 // 创建已经加工完成的食材
-ItemId CreateReadyIngredient(
-    ItemManager& manager,
-    IngredientKind kind)
+ItemId CreateReadyIngredient(ItemManager& manager, IngredientKind kind)
 {
     ItemId id = manager.CreateIngredient(kind);
 
@@ -44,8 +42,7 @@ ItemId CreateReadyIngredient(
     }
 
     // 生菜和番茄需要切配
-    if (kind == IngredientKind::Lettuce ||
-        kind == IngredientKind::Tomato)
+    if (kind == IngredientKind::Lettuce || kind == IngredientKind::Tomato)
     {
         if (!manager.ChopIngredient(id).success)
         {
@@ -66,9 +63,7 @@ ItemId CreateReadyIngredient(
 }
 
 // 根据指定食材集合创建餐盘
-ItemId CreateDish(
-    ItemManager& manager,
-    const vector<IngredientKind>& ingredients)
+ItemId CreateDish(ItemManager& manager, const vector<IngredientKind>& ingredients)
 {
     ItemId plateId = manager.CreatePlate();
 
@@ -79,12 +74,9 @@ ItemId CreateDish(
 
     for (std::size_t i = 0; i < ingredients.size(); i++)
     {
-        ItemId id = CreateReadyIngredient(
-            manager, ingredients[i]);
+        ItemId id = CreateReadyIngredient(manager, ingredients[i]);
 
-        if (id == kNoItem ||
-            !manager.AddIngredientToPlate(
-                plateId, id).success)
+        if (id == kNoItem || !manager.AddIngredientToPlate(plateId, id).success)
         {
             return kNoItem;
         }
@@ -114,8 +106,7 @@ int main()
     const vector<RecipeDef>& recipes = GetAllRecipes();
 
     // 新增了芝士汉堡、烤面包汉堡、豪华烤堡三道菜，共 7 道
-    Check(recipes.size() == 7,
-        "T01 Recipe count");
+    Check(recipes.size() == 7, "T01 Recipe count");
 
     // T02 查询基础汉堡
     const RecipeDef* basic = GetRecipe(kBasicBurger);
@@ -150,12 +141,10 @@ int main()
         "T05 Deluxe burger");
 
     // T06 查询无效编号
-    Check(GetRecipe(kNoRecipe) == nullptr,
-        "T06 Invalid recipe ID");
+    Check(GetRecipe(kNoRecipe) == nullptr, "T06 Invalid recipe ID");
 
     // T07 查询不存在的菜谱
-    Check(GetRecipe(9999) == nullptr,
-        "T07 Unknown recipe ID");
+    Check(GetRecipe(9999) == nullptr, "T07 Unknown recipe ID");
 
     // T08 检查肉饼加工要求
     Check(basic != nullptr &&
@@ -198,12 +187,10 @@ int main()
         }
     }
 
-    Check(requiresPlate,
-        "T11 Plate requirements");
+    Check(requiresPlate, "T11 Plate requirements");
 
     // T12 检查是否重复使用同一个菜谱集合
-    Check(&GetAllRecipes() == &recipes,
-        "T12 Static recipe storage");
+    Check(&GetAllRecipes() == &recipes, "T12 Static recipe storage");
 
     // ===== 菜谱匹配与成菜判定测试 =====
 
@@ -213,8 +200,7 @@ int main()
     manager.Reset();
 
     ItemId basicPlate = CreateDish(manager, {
-        IngredientKind::Bun,
-        IngredientKind::Patty
+        IngredientKind::Bun, IngredientKind::Patty
         });
 
     Check(basicPlate != kNoItem &&
@@ -227,9 +213,7 @@ int main()
     manager.Reset();
 
     ItemId lettucePlate = CreateDish(manager, {
-        IngredientKind::Bun,
-        IngredientKind::Patty,
-        IngredientKind::Lettuce
+        IngredientKind::Bun, IngredientKind::Patty, IngredientKind::Lettuce
         });
 
     Check(lettucePlate != kNoItem &&
@@ -242,9 +226,7 @@ int main()
     manager.Reset();
 
     ItemId tomatoPlate = CreateDish(manager, {
-        IngredientKind::Bun,
-        IngredientKind::Patty,
-        IngredientKind::Tomato
+        IngredientKind::Bun, IngredientKind::Patty, IngredientKind::Tomato
         });
 
     Check(tomatoPlate != kNoItem &&
@@ -257,10 +239,7 @@ int main()
     manager.Reset();
 
     ItemId deluxePlate = CreateDish(manager, {
-        IngredientKind::Bun,
-        IngredientKind::Patty,
-        IngredientKind::Lettuce,
-        IngredientKind::Tomato
+        IngredientKind::Bun, IngredientKind::Patty, IngredientKind::Lettuce, IngredientKind::Tomato
         });
 
     Check(deluxePlate != kNoItem &&
@@ -273,10 +252,7 @@ int main()
     manager.Reset();
 
     ItemId unorderedPlate = CreateDish(manager, {
-        IngredientKind::Tomato,
-        IngredientKind::Lettuce,
-        IngredientKind::Patty,
-        IngredientKind::Bun
+        IngredientKind::Tomato, IngredientKind::Lettuce, IngredientKind::Patty, IngredientKind::Bun
         });
 
     Check(unorderedPlate != kNoItem &&
@@ -289,8 +265,7 @@ int main()
     manager.Reset();
 
     ItemId noBunPlate = CreateDish(manager, {
-        IngredientKind::Patty,
-        IngredientKind::Lettuce
+        IngredientKind::Patty, IngredientKind::Lettuce
         });
 
     Check(noBunPlate != kNoItem &&
@@ -303,8 +278,7 @@ int main()
     manager.Reset();
 
     ItemId noPattyPlate = CreateDish(manager, {
-        IngredientKind::Bun,
-        IngredientKind::Lettuce
+        IngredientKind::Bun, IngredientKind::Lettuce
         });
 
     Check(noPattyPlate != kNoItem &&
@@ -317,13 +291,10 @@ int main()
     manager.Reset();
 
     ItemId extraPlate = CreateDish(manager, {
-        IngredientKind::Bun,
-        IngredientKind::Patty,
-        IngredientKind::Lettuce
+        IngredientKind::Bun, IngredientKind::Patty, IngredientKind::Lettuce
         });
 
-    const RecipeDef* basicRecipe =
-        GetRecipe(kBasicBurger);
+    const RecipeDef* basicRecipe = GetRecipe(kBasicBurger);
 
     Check(extraPlate != kNoItem &&
         basicRecipe != nullptr &&
@@ -338,8 +309,7 @@ int main()
     manager.Reset();
 
     ItemId wrongPlate = CreateDish(manager, {
-        IngredientKind::Bun,
-        IngredientKind::Tomato
+        IngredientKind::Bun, IngredientKind::Tomato
         });
 
     Check(wrongPlate != kNoItem &&
@@ -365,16 +335,13 @@ int main()
     // T23 无效餐盘编号
     manager.Reset();
 
-    Check(CheckDish(manager, kNoItem,
-        kNoRecipe, false),
-        "T23 Invalid plate ID");
+    Check(CheckDish(manager, kNoItem, kNoRecipe, false), "T23 Invalid plate ID");
 
 
     // T24 将普通食材作为餐盘传入
     manager.Reset();
 
-    ItemId normalItem =
-        manager.CreateIngredient(IngredientKind::Bun);
+    ItemId normalItem = manager.CreateIngredient(IngredientKind::Bun);
 
     Check(normalItem != kNoItem &&
         CheckDish(manager, normalItem,
@@ -386,21 +353,18 @@ int main()
     manager.Reset();
 
     ItemId statePlate = CreateDish(manager, {
-        IngredientKind::Bun,
-        IngredientKind::Patty
+        IngredientKind::Bun, IngredientKind::Patty
         });
 
     bool wrongStateRejected = false;
 
-    if (statePlate != kNoItem &&
-        basicRecipe != nullptr)
+    if (statePlate != kNoItem && basicRecipe != nullptr)
     {
         // 复制基础汉堡菜谱
         RecipeDef wrongStateRecipe = *basicRecipe;
 
         // 修改菜谱，要求肉饼处于未加热状态
-        wrongStateRecipe.ingredients[1].heatState =
-            HeatState::Unheated;
+        wrongStateRecipe.ingredients[1].heatState = HeatState::Unheated;
 
         // 实际餐盘中的肉饼已经煎熟
         wrongStateRejected =
@@ -410,45 +374,36 @@ int main()
                 wrongStateRecipe);
     }
 
-    Check(wrongStateRejected,
-        "T25 Wrong processing state");
+    Check(wrongStateRejected, "T25 Wrong processing state");
 
 
     // T26 自定义菜谱的食材数量要求
     manager.Reset();
 
     ItemId quantityPlate = CreateDish(manager, {
-        IngredientKind::Bun,
-        IngredientKind::Patty
+        IngredientKind::Bun, IngredientKind::Patty
         });
 
     bool quantityRejected = false;
 
-    if (quantityPlate != kNoItem &&
-        basicRecipe != nullptr)
+    if (quantityPlate != kNoItem && basicRecipe != nullptr)
     {
         RecipeDef quantityRecipe = *basicRecipe;
 
         // 要求两个面包胚
         quantityRecipe.ingredients[0].quantity = 2;
 
-        bool extraRequired =
-            !MatchesRecipe(manager, quantityPlate,
-                quantityRecipe);
+        bool extraRequired = !MatchesRecipe(manager, quantityPlate, quantityRecipe);
 
         // 非法数量要求
         quantityRecipe.ingredients[0].quantity = 0;
 
-        bool invalidQuantity =
-            !MatchesRecipe(manager, quantityPlate,
-                quantityRecipe);
+        bool invalidQuantity = !MatchesRecipe(manager, quantityPlate, quantityRecipe);
 
-        quantityRejected =
-            extraRequired && invalidQuantity;
+        quantityRejected = extraRequired && invalidQuantity;
     }
 
-    Check(quantityRejected,
-        "T26 Ingredient quantity requirements");
+    Check(quantityRejected, "T26 Ingredient quantity requirements");
 
 
     // T27 删除食材后重新判定
@@ -456,11 +411,9 @@ int main()
 
     ItemId removePlate = manager.CreatePlate();
 
-    ItemId bunId = CreateReadyIngredient(
-        manager, IngredientKind::Bun);
+    ItemId bunId = CreateReadyIngredient(manager, IngredientKind::Bun);
 
-    ItemId pattyId = CreateReadyIngredient(
-        manager, IngredientKind::Patty);
+    ItemId pattyId = CreateReadyIngredient(manager, IngredientKind::Patty);
 
     bool removeSetup =
         removePlate != kNoItem &&
@@ -471,13 +424,9 @@ int main()
         manager.AddIngredientToPlate(
             removePlate, pattyId).success;
 
-    bool beforeRemove =
-        removeSetup &&
-        CheckDish(manager, removePlate,
-            kBasicBurger, true);
+    bool beforeRemove = removeSetup && CheckDish(manager, removePlate, kBasicBurger, true);
 
-    bool removed =
-        manager.RemoveItem(pattyId);
+    bool removed = manager.RemoveItem(pattyId);
 
     Check(beforeRemove &&
         removed &&
@@ -490,14 +439,10 @@ int main()
     manager.Reset();
 
     ItemId clearPlate = CreateDish(manager, {
-        IngredientKind::Bun,
-        IngredientKind::Patty
+        IngredientKind::Bun, IngredientKind::Patty
         });
 
-    bool beforeClear =
-        clearPlate != kNoItem &&
-        CheckDish(manager, clearPlate,
-            kBasicBurger, true);
+    bool beforeClear = clearPlate != kNoItem && CheckDish(manager, clearPlate, kBasicBurger, true);
 
     bool cleared = manager.ClearPlate(clearPlate);
 

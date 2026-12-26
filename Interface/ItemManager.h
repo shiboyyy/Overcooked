@@ -49,8 +49,7 @@ public:
  // ===== 餐盘管理 =====
 
     // 将食材放入指定餐盘
-    ActionResult AddIngredientToPlate(
-        ItemId plateId, ItemId ingredientId);
+    ActionResult AddIngredientToPlate(ItemId plateId, ItemId ingredientId);
 
     // 查询餐盘内容
     const PlateContents* GetPlateContents(ItemId plateId) const;
