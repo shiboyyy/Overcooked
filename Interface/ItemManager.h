@@ -12,9 +12,11 @@
 #include "ActionResult.h"
 #include <unordered_map>
 
-namespace overcooked {
+namespace overcooked 
+{
 
-class ItemManager {
+class ItemManager 
+{
 public:
     // 创建食材
     ItemId CreateIngredient(IngredientKind ingredient);

@@ -12,13 +12,15 @@
 #include <string>
 #include <vector>
 
-namespace overcooked {
+namespace overcooked 
+{
 
     // 提前声明物品管理类
     class ItemManager;
 
     // 单种食材的加工要求
-    struct IngredientRequirement {
+    struct IngredientRequirement 
+    {
         IngredientKind ingredient = IngredientKind::None;
 
         // 当前装盘规则仅允许每种食材一份
@@ -41,7 +43,7 @@ namespace overcooked {
         bool requiresPlate = true;
     };
 
-    // 菜谱编号（暂定）
+    // 菜谱编号
     constexpr RecipeId kBasicBurger = 1;
     constexpr RecipeId kLettuceBurger = 2;
     constexpr RecipeId kTomatoBurger = 3;

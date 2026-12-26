@@ -17,7 +17,8 @@ namespace overcooked
 {
 
     // 工位类型
-    enum class StationKind : std::int32_t {
+    enum class StationKind : std::int32_t
+    {
         kNone = 0,       // 无工位，占位使用
         kCrate,          // 食材箱
         kCuttingBoard,   // 切菜台

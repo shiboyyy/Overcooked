@@ -25,8 +25,7 @@ namespace overcooked
         std::unordered_map<StationId, StationState>
             newStations;
 
-        for (const StationPlacement& placement :
-            map.stations)
+        for (const StationPlacement& placement : map.stations)
         {
             // 检查工位编号是否合法
             if (placement.id == kNoStation)
@@ -43,8 +42,7 @@ namespace overcooked
             }
 
             // 检查工位编号是否重复
-            if (newStations.find(placement.id) !=
-                newStations.end())
+            if (newStations.find(placement.id) != newStations.end())
             {
                 return false;
             }
@@ -70,15 +68,13 @@ namespace overcooked
     }
 
     // 判断工位是否存在
-    bool StationManager::HasStation(
-        StationId id) const
+    bool StationManager::HasStation(StationId id) const
     {
         return stations.find(id) != stations.end();
     }
 
     // 查询指定工位的状态
-    const StationState* StationManager::GetStation(
-        StationId id) const
+    const StationState* StationManager::GetStation(StationId id) const
     {
         auto it = stations.find(id);
 
@@ -91,8 +87,7 @@ namespace overcooked
     }
 
     // 获取可修改的工位状态
-    StationState* StationManager::GetMutableStation(
-        StationId id)
+    StationState* StationManager::GetMutableStation(StationId id)
     {
         auto it = stations.find(id);
 
@@ -105,8 +100,7 @@ namespace overcooked
     }
 
     // 获取所有工位的状态
-    const std::unordered_map<StationId, StationState>&
-        StationManager::GetAllStations() const
+    const std::unordered_map<StationId, StationState>&StationManager::GetAllStations() const
     {
         return stations;
     }
@@ -118,9 +112,7 @@ namespace overcooked
     }
 
     // 设置食材箱供应的食材种类
-    ActionResult StationManager::SetCrateIngredient(
-        StationId id,
-        IngredientKind ingredient)
+    ActionResult StationManager::SetCrateIngredient(StationId id, IngredientKind ingredient)
     {
         ActionResult result;
 
@@ -943,11 +935,7 @@ namespace overcooked
     }
 
     // 检查玩家手中的菜品是否满足出餐条件
-    ActionResult StationManager::CheckServingDish(
-        StationId id,
-        const ItemManager& itemManager,
-        ItemId heldItem,
-        DishInfo& dish) const
+    ActionResult StationManager::CheckServingDish(StationId id, const ItemManager& itemManager, ItemId heldItem, DishInfo& dish) const
     {
         ActionResult result;
 
@@ -959,35 +947,30 @@ namespace overcooked
         // 检查工位是否存在
         if (station == nullptr)
         {
-            result.actionReason =
-                ActionDenialReason::kInvalidStation;
+            result.actionReason = ActionDenialReason::kInvalidStation;
             return result;
         }
 
         // 只有出餐口可以执行出餐检查
         if (station->kind != StationKind::kServingBin)
         {
-            result.actionReason =
-                ActionDenialReason::kWrongItem;
+            result.actionReason = ActionDenialReason::kWrongItem;
             return result;
         }
 
         // 检查玩家手持物品
-        const ItemState* item =
-            itemManager.GetItem(heldItem);
+        const ItemState* item = itemManager.GetItem(heldItem);
 
         if (item == nullptr)
         {
-            result.actionReason =
-                ActionDenialReason::kInvalidItem;
+            result.actionReason = ActionDenialReason::kInvalidItem;
             return result;
         }
 
         // 必须手持餐盘才能出餐
         if (item->kind != ItemKind::Plate)
         {
-            result.actionReason =
-                ActionDenialReason::kWrongItem;
+            result.actionReason = ActionDenialReason::kWrongItem;
             return result;
         }
 
@@ -996,8 +979,7 @@ namespace overcooked
         {
             if (entry.second.itemId == heldItem)
             {
-                result.actionReason =
-                    ActionDenialReason::kWrongItem;
+                result.actionReason = ActionDenialReason::kWrongItem;
                 return result;
             }
         }
@@ -1008,17 +990,14 @@ namespace overcooked
         // 检查菜品是否烧焦
         if (currentDish.burnt)
         {
-            result.actionReason =
-                ActionDenialReason::kBurnt;
+            result.actionReason = ActionDenialReason::kBurnt;
             return result;
         }
 
         // 检查菜品是否完整
-        if (!currentDish.completed ||
-            currentDish.recipeId == kNoRecipe)
+        if (!currentDish.completed || currentDish.recipeId == kNoRecipe)
         {
-            result.actionReason =
-                ActionDenialReason::kDishIncomplete;
+            result.actionReason = ActionDenialReason::kDishIncomplete;
             return result;
         }
 

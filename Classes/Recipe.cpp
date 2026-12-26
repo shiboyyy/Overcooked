@@ -10,34 +10,39 @@
 #include "ItemManager.h"
 #include <cstddef>
 
-namespace overcooked {
+namespace overcooked
+{
 
     // 获取全部菜谱
     const std::vector<RecipeDef>& GetAllRecipes()
     {
         // 定义四种食材的加工要求
-        static const IngredientRequirement bun = {
+        static const IngredientRequirement bun = 
+        {
             IngredientKind::Bun,
             1,
             CutState::Raw,
             HeatState::Unheated
         };
 
-        static const IngredientRequirement patty = {
+        static const IngredientRequirement patty = 
+        {
             IngredientKind::Patty,
             1,
             CutState::Raw,
             HeatState::Cooked
         };
 
-        static const IngredientRequirement lettuce = {
+        static const IngredientRequirement lettuce = 
+        {
             IngredientKind::Lettuce,
             1,
             CutState::Chopped,
             HeatState::Unheated
         };
 
-        static const IngredientRequirement tomato = {
+        static const IngredientRequirement tomato = 
+        {
             IngredientKind::Tomato,
             1,
             CutState::Chopped,
@@ -45,7 +50,8 @@ namespace overcooked {
         };
 
         // 初始化全部菜谱
-        static const std::vector<RecipeDef> recipes = {
+        static const std::vector<RecipeDef> recipes = 
+        {
 
             // 基础汉堡
             {
@@ -86,8 +92,7 @@ namespace overcooked {
     // 根据编号查询指定菜谱
     const RecipeDef* GetRecipe(RecipeId recipeId)
     {
-        const std::vector<RecipeDef>& recipes =
-            GetAllRecipes();
+        const std::vector<RecipeDef>& recipes = GetAllRecipes();
 
         // 遍历全部菜谱
         for (std::size_t i = 0; i < recipes.size(); i++)
@@ -103,10 +108,7 @@ namespace overcooked {
     }
 
     // 判断餐盘中的食材是否符合指定菜谱
-    bool MatchesRecipe(
-        const ItemManager& manager,
-        ItemId plateId,
-        const RecipeDef& recipe)
+    bool MatchesRecipe(const ItemManager& manager, ItemId plateId, const RecipeDef& recipe)
     {
         // 1. 查询餐盘物品状态
         const ItemState* plate = manager.GetItem(plateId);
@@ -118,8 +120,7 @@ namespace overcooked {
         }
 
         // 2. 获取餐盘中的食材编号
-        const PlateContents* contents =
-            manager.GetPlateContents(plateId);
+        const PlateContents* contents = manager.GetPlateContents(plateId);
 
         if (contents == nullptr)
         {
@@ -141,28 +142,23 @@ namespace overcooked {
         }
 
         // 食材数量必须完全一致
-        if (requiredCount == 0 ||
-            contents->ingredients.size() != requiredCount)
+        if (requiredCount == 0 || contents->ingredients.size() != requiredCount)
         {
             return false;
         }
 
         // 记录每个盘内食材是否已经参与匹配
-        std::vector<bool> matched(
-            contents->ingredients.size(), false);
+        std::vector<bool> matched(contents->ingredients.size(), false);
 
         // 4. 逐项检查菜谱中的食材要求
-        for (std::size_t i = 0;
-            i < recipe.ingredients.size(); i++)
+        for (std::size_t i = 0; i < recipe.ingredients.size(); i++)
         {
-            const IngredientRequirement& requirement =
-                recipe.ingredients[i];
+            const IngredientRequirement& requirement = recipe.ingredients[i];
 
             int count = 0;
 
             // 遍历餐盘中的实际食材
-            for (std::size_t j = 0;
-                j < contents->ingredients.size(); j++)
+            for (std::size_t j = 0; j < contents->ingredients.size(); j++)
             {
                 // 跳过已经匹配的食材
                 if (matched[j])
@@ -170,15 +166,12 @@ namespace overcooked {
                     continue;
                 }
 
-                ItemId ingredientId =
-                    contents->ingredients[j];
+                ItemId ingredientId = contents->ingredients[j];
 
-                const ItemState* item =
-                    manager.GetItem(ingredientId);
+                const ItemState* item = manager.GetItem(ingredientId);
 
                 // 检查食材是否有效
-                if (item == nullptr ||
-                    item->kind != ItemKind::Ingredient)
+                if (item == nullptr || item->kind != ItemKind::Ingredient)
                 {
                     return false;
                 }
@@ -211,9 +204,7 @@ namespace overcooked {
     }
 
     // 根据餐盘内容判断最终菜品
-    DishInfo EvaluateDish(
-        const ItemManager& manager,
-        ItemId plateId)
+    DishInfo EvaluateDish(const ItemManager& manager,ItemId plateId)
     {
         // 初始化默认判定结果
         DishInfo dish;
@@ -257,8 +248,7 @@ namespace overcooked {
         }
 
         // 4. 获取全部菜谱
-        const std::vector<RecipeDef>& recipes =
-            GetAllRecipes();
+        const std::vector<RecipeDef>& recipes = GetAllRecipes();
 
         // 5. 逐个匹配菜谱
         for (std::size_t i = 0; i < recipes.size(); i++)
