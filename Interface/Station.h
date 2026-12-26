@@ -32,7 +32,7 @@ namespace overcooked
     // 工位枚举值总数，包含kNone
     constexpr int kStationKindCount = 9;
 
-    // 获取工位类型对应的英文名称
+    // 获取工位类型对应的中文名称（界面显示用）
     inline const char* StationKindName(StationKind kind)
     {
         switch (kind)
@@ -41,31 +41,31 @@ namespace overcooked
                 return "--";
 
             case StationKind::kCrate:
-                return "Crate";
+                return "食材箱";
 
             case StationKind::kCuttingBoard:
-                return "CuttingBoard";
+                return "切菜台";
 
             case StationKind::kStove:
-                return "Stove";
+                return "炉灶";
 
             case StationKind::kPlateStation:
-                return "PlateStation";
+                return "装盘台";
 
             case StationKind::kServingBin:
-                return "ServingBin";
+                return "出餐口";
 
             case StationKind::kTrash:
-                return "Trash";
+                return "垃圾桶";
 
             case StationKind::kCounter:
-                return "Counter";
+                return "普通台面";
 
             case StationKind::kOven:
-                return "Oven";
+                return "烤箱";
 
             default:
-                return "Unknown";
+                return "未知工位";
         }
     }
 

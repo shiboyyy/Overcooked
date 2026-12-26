@@ -203,7 +203,8 @@ void PlayerManager::RefreshTarget(PlayerState& state) {
 
     if (station != nullptr) {
         state.target.station = station->id;
-        state.target.cell = station->cell;
+        // 动态工位（小餐车）要用它此刻所在的格子，否则高亮和操作提示会留在原地
+        state.target.cell = station->CellAt(elapsedSeconds_);
         state.target.inRange = true;  // 四邻之内，一定够得着
     }
 }
