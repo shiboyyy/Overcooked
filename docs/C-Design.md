@@ -1,4 +1,4 @@
-# Overcooked · C 组设计与来源核查
+# Overcooked · C 组设计说明
 
 C 组 YangNing 负责关卡、订单、计分、对局、界面及选做联调。A 汪舒琪提供玩家和地图，B shiboyu 提供食材、工位及菜谱。本说明以本次合入 `develop` 的代码为准。联机与界面是协作模块。
 
@@ -52,21 +52,7 @@ C 组 YangNing 负责关卡、订单、计分、对局、界面及选做联调�
 | `GameUi.cpp`、`README.md` | 保留 A 的中文布局与玩法说明，接入 C 的关卡编辑器和联机状态处理。订单卡的图标、样式和提示颜色继续使用。 |
 | `Kitchen.cpp` | B 的取料、台面装盘接口与 A 的端盘交互照常工作。C 在一次地图遍历中补齐工位和物品快照。 |
 | `LevelFile.cpp`、`LevelFile.h`、`LevelEditorScene.h` | 原存读档逻辑合入 `LevelConfig.cpp` 和 `LevelConfig.h`。原编辑器入口改由 `GameUi.h` 声明。 |
-| `HelloWorldScene.cpp`、`HelloWorldScene.h`、示例 PNG 与字体 | 清理无入口的引擎示例。初始仓库中的两个示例源码、三张 PNG 和两份字体与 Cocos2d-x 4.0 本地模板逐字节一致。保留 `AppDelegate`、平台入口及其中的版权许可。 |
-
-## 源码与素材来源核查
-
-**结论**　确认了项目使用 Cocos2d-x 模板代码与已署名的第三方图标。在本次可比对的业务代码中，未发现可指向某个外部仓库的整段照搬证据。核查覆盖提交历史、仓库源码、安装的公开模板和下列公开资料，无法证明代码与所有公开或未公开项目都无重合。
-
-| 范围 | 核对方法、证据与结果 |
-|---|---|
-| A 的移动、碰撞、地图和厨房场景 | 查了 `51e5a1e`、`9a7ba48`、`a90bd1a` 的改动。输入到玩家更新、地图到工位、画面读取快照都和本项目数据定义联动。在引擎模板比对中没有业务段落命中。 |
-| B 的物品、工位、菜谱、出餐 | 查了 `83788c1`、`142dabc`、`f512ebf`、`ea52684`，沿提交查看食材状态、处理时间、装盘和交付如何逐步加入。没有找到可归到外部模板的业务段落。团队 Git 历史只用于追溯，不单独作为原创的证明。 |
-| C 的订单、对局、编辑器与 A/C 联机 | 查了 `e171b9b`、`e4e0287`、`ffa309e`、`92d9b6e`、`20466cb` 和本次改动。对照 Windows 官方 Winsock 示例，发现启动、查地址和非阻塞设置共用了同一套系统 API。项目的主客会话、消息类型、订单快照与局号是仓库里的实现。 [Winsock 客户端示例](https://learn.microsoft.com/en-us/windows/win32/winsock/complete-client-code) |
-| 跨模块及平台模板 | 对合并后已有的 76 份源码和构建脚本做了本地比对，用至少 60 个连续词法单元查找和引擎 C++ 模板的相同片段。命中的是保留的 `AppDelegate` 与 Android、iOS、Linux、Windows 的启动或者构建模板。保留原文件许可，游戏目标继续使用引擎。 [Cocos2d-x 4.0](https://github.com/cocos2d/cocos2d-x/releases/tag/cocos2d-x-4.0) |
-| 玩法参考 | README 已注明 `Cooked Over`。公开页面确认它是另一款烹饪游戏。此次未取得其源码，未把页面上的玩法相似当成源码相同的证据。 [Cooked Over 项目页](https://redfeng.itch.io/cooked-over) |
-| Twemoji、UI 图、食物图 | `Resources/icons/` 来自 Twemoji，6 张食物图是用 Twemoji 原图合成。保留 README 的 CC BY 4.0 署名与合成说明。`Resources/ui/` 可追溯到 `tools/make_ui_assets.py` 的绘制逻辑。B 提交的 13 张食物图能找到提交人和文件，但仓库缺少原始素材或生成记录，具体来源仍待核对。 [Twemoji 图形许可](https://github.com/jdecked/twemoji/blob/main/LICENSE-GRAPHICS) |
-| 字体 | 移除没有游戏调用的 `arial.ttf` 和示例场景专用的 `Marker Felt.ttf`。游戏界面使用系统字体名称，仓库无需打包这两份字体文件。 [微软关于 Windows 字体的使用与再分发](https://learn.microsoft.com/en-us/typography/fonts/font-faq) |
+| `HelloWorldScene.cpp`、`HelloWorldScene.h`、示例 PNG 与字体 | 游戏从 `AppDelegate` 进入主菜单，故移除未使用的示例场景和配套资源。 |
 
 ## 验证记录
 

@@ -330,7 +330,7 @@ Overcooked/
 | 这次最终优化都改了什么（功能、文件清单、联机原理、改图方法） | `docs/Enhancement.md` |
 | 界面美化、全中文化、规则修正的逐项记录（改前 / 改后对照、验证记录、本机还要做的事） | `docs/Polish-Log.md` |
 | A 的模块说明与用到的 C++ 特性 | `docs/A-Work.md` |
-| C 的继承、结构体与 C++ 设计，A/B/C 源码来源核查 | [C 组设计与来源核查](docs/C-Design-and-Source-Review.md) |
+| C 的继承、结构体与 C++ 设计 | [C 组设计说明](docs/C-Design.md) |
 | B 的模块说明 | `docs/B-*.md`、`docs/Integration-5.10.4.md` |
 | C 的模块说明与用到的 C++ 特性 | [C 组的实现](#91-c-组的实现) |
 | 单元测试说明 | `tests/README.md` |
