@@ -28,7 +28,7 @@
 
 | # | 功能 | 玩家看到的样子 | 主要代码 |
 |---:|---|---|---|
-| 1 | 局域网联机 | 主菜单多出 `LAN Multiplayer`，能「开房间」或「加入」 | `Interface/Net*.h`、`Classes/Net*.cpp`、`Classes/Required/GameUi.cpp` |
+| 1 | 局域网联机 | 主菜单多出 `Windows LAN`，能「开房间」或「加入」 | `Interface/Net*.h`、`Classes/Net*.cpp`、`Classes/Required/GameUi.cpp` |
 | 2 | 同屏双人 | 选关界面顶部能切换 `1 Player` / `2 Players (Co-op)` | `Classes/Required/GameUi.cpp`、`Classes/KitchenScene.cpp`、`Classes/Required/GameSession.cpp` |
 | 3 | 新地图 / 新关卡 | 选关界面从 2 张卡片变成 4 张 | `Classes/MapDefinition.cpp`、`Classes/Required/LevelConfig.cpp` |
 | 4 | 烤箱 + 芝士 + 3 道新菜 | 工位里有 `Oven`，取料箱里有 `Cheese`，订单里出现 3 种新汉堡 | `Interface/Station.h`、`Interface/ItemTypes.h`、`Classes/StationManager.cpp`、`Classes/ItemManager.cpp`、`Classes/Recipe.cpp` |
@@ -38,12 +38,12 @@
 
 ---
 
-## 2. 局域网联机（LAN Multiplayer）
+## 2. 局域网联机（Windows LAN）
 
 ### 2.1 怎么玩（照着做就行）
 
 1. **两台电脑连同一个局域网**（同一个 Wi-Fi、同一个路由器、网线直连都行）。
-2. 两台电脑都打开游戏，从主菜单点 `LAN Multiplayer`：
+2. 两台电脑都打开游戏，从主菜单点 `Windows LAN`：
    - **主机**（当 1 号玩家）：点 `Host a game (you are Player 1)`。
      屏幕会列出本机 IP（可能有好几个，挑跟另一台电脑同一个网段的那个，比如都是 `192.168.x.x` 或 `100.81.x.x`），端口是 `27420`。
    - **客户端**（当 2 号玩家）：点 `Join a game (you are Player 2)`。
@@ -87,7 +87,7 @@
 | 3 | `kInput` | 客户端 → 主机 | 2 号玩家这一帧的操作（移动方向 + 有没有按交互） |
 | 4 | `kSnapshot` | 主机 → 客户端 | 这一帧的对局快照（时间、分数、连击、玩家、工位、物品、订单） |
 | 5 | `kOutcome` | 主机 → 客户端 | 一次操作的结果（成功/失败原因/加了多少分/连击） |
-| 6 | `kPauseRequest` | 客户端 → 主机 | 请求暂停（协议已留好，界面暂未接） |
+| 6 | `kPauseRequest` | 客户端 → 主机 | 请求暂停 |
 | 7 | `kResumeRequest` | 客户端 → 主机 | 请求继续（同上） |
 | 8 | `kRestartRequest` | 客户端 → 主机 | 请求重开（同上） |
 | 9 | `kLeave` | 客户端 → 主机 | 我退出了 |
@@ -103,10 +103,12 @@
 | `Interface/NetProtocol.h`、`Classes/NetProtocol.cpp` | 消息的编码 / 解码（快照、指令、操作结果、开局消息） |
 | `Interface/NetSession.h`、`Classes/NetSession.cpp` | `NetHostSession`（主机）和 `NetClientSession`（客户端），都实现 `GameSession` |
 
-### 2.4 联机时的暂停 / 重开 / 继续
+### 2.4 联机时的暂停、重开与继续
 
-- 任意一边点右上角的 `Pause` 都会让主机把对局暂停并广播出去，两边同时弹出暂停页（`Resume` / `Restart round` / `Level select`）。
-- 任意一边点 `Resume`，两边一起继续；点 `Restart round`，主机重开同一关，两边一起回到新的一局；点 `Level select`，客户端回主菜单（并通知主机断开），主机回到选关界面。
+本地联调版使用联机协议 2，操作消息带局号。两端使用同一构建版本。分支和源码对照见 [C 组选做联调说明](C-Optional-Integration.md)。
+
+- 任意一边点右侧栏底部的 `Pause` 都会让主机把对局暂停并广播出去，两边同时弹出暂停页，可继续或重开。
+- 任意一边点 `Resume`，两边一起继续；点 `Restart round`，主机重开同一关，两边一起回到新的一局；客机点 Leave game 回主菜单并通知主机，主机点 Level select 返回选关。
 - 实现：`GameUi::onFrame` 里按快照的对局阶段（`Paused` / `Running` / `Finished`）自动开 / 关弹窗；`KitchenScene::update` 在弹窗挡住时也会每帧把最新快照交给界面（轮询网络 + `observe_`），所以主机那边一恢复，客户端这边的暂停页会自动收起。
 
 ### 2.5 联机目前的限制
@@ -254,14 +256,14 @@
 
 | 位置 | 变化 |
 |---|---|
-| 主菜单 | 标题两边放了厨师和汉堡图标；按钮改成 `Play (Solo / 2 Players Co-op)`、`LAN Multiplayer`、`Quit`；下面写着键位提示 |
+| 主菜单 | 标题两边放了厨师和汉堡图标；按钮改成 `Play (Solo / 2 Players Co-op)`、`Windows LAN`、`Quit`；下面写着键位提示 |
 | 选关界面 | 顶部 `1 Player` / `2 Players (Co-op)` 切换；关卡卡片显示时长、目标分、地图号和前 3 道菜的图标 + 名字 |
 | 游戏内右侧栏 | 时间、分数、连击（最后 10 秒时间数字变红提醒）；当前订单（每道菜有图标、菜名、剩余秒数、需要的食材）；`P1`/`P2` 手持物（图标 + 名字） |
 | 暂停 / 结算弹窗 | 联机时跟着主机快照自动弹出、自动收起：任意一边暂停两边同时出暂停页，恢复 / 重开两边一起继续 |
 | 游戏内左下 | 两行操作提示：`WASD Move | SPACE Use` 和 `Co-op P2: Arrows | ENTER` |
 | 地图上 | 每个工位一块彩色底板 + 图标 + 英文名（`Bun`、`Lettuce`、`Chop`、`Stove`、`Oven`、`Plate`、`Serve`、`Trash`、`Cart`……）；地板加了浅色格线 |
 | 角色 | 圆形色块（1 号蓝、2 号橙）+ 厨师头像（`chef1` / `chef2`）+ 目标工位高亮框（颜色跟着玩家走） |
-| 联机界面 | `LAN Multiplayer` 菜单、主机大厅（显示本机 IP 和端口）、加入界面（键盘输 IP）、客户端等待大厅（`Connected!`） |
+| 联机界面 | `Windows LAN` 菜单、主机大厅（显示本机 IP 和端口）、加入界面（键盘输 IP）、客户端等待大厅（`Connected!`） |
 
 ### 8.2 图标从哪来
 
@@ -342,7 +344,7 @@
 | `Interface/GameSession.h` | 加虚函数 `takePendingOutcome()`（联机客户端取主机回传的操作结果；本地对局没有） |
 | `Classes/Required/GameSession.cpp` | 连击窗口与奖励；按玩家号分移动槽；每帧把 elapsed 写给 PlayerManager；快照填 `comboCount` 和工位 `cell`；暂停/结束按玩家数清指令 |
 | `Interface/KitchenScene.h`、`Classes/KitchenScene.cpp` | `localPlayerMask` 参数；按快照画工位（含动态餐车，用签名判断避免每帧重画）；工位图标 + 名字；双人配色 + 厨师头像；每帧给本机控制的每个玩家收集命令；联机时取主机回传的结果；暂停弹窗挡住时也每帧把最新快照交给界面（联机暂停同步） |
-| `Classes/Required/GameUi.cpp` | 新主菜单；选关 1P/2P 切换 + 关卡卡片带菜图；HUD 加连击、P1/P2 手持、最后 10 秒变红；`LAN Multiplayer` 菜单、主机大厅、加入界面、客户端大厅；暂停/结算弹窗跟着快照自动开关（联机暂停同步）；`stopKitchen` / `resetNetworkSessions` 拆开，避免联机时误销毁对局 |
+| `Classes/Required/GameUi.cpp` | 新主菜单；选关 1P/2P 切换 + 关卡卡片带菜图；HUD 加连击、P1/P2 手持、最后 10 秒变红；`Windows LAN` 菜单、主机大厅、加入界面、客户端大厅；暂停/结算弹窗跟着快照自动开关（联机暂停同步）；`stopKitchen` / `resetNetworkSessions` 拆开，避免联机时误销毁对局 |
 | `tests/RecipeTest.cpp` | 菜谱数 4 → 7 |
 | `tests/FoodDeliveryTest.cpp` | 烤面包名字判断、新菜图标、食物图数量 13 → 18 |
 | `tests/test_kitchen_flow.cpp` | 连击分数、烤箱、按时间算动态工位（寻路时被餐车挡住会绕路） |
@@ -407,8 +409,8 @@ bash tools/run_tests.sh
 
 除了单元测试，还在 Windows 上真的把游戏开了两个窗口跑过（用的是 `tools/lan_smoke_test.ps1` 自动点菜单 + 按键 + 截图）：
 
-1. 左边窗口当主机：`LAN Multiplayer` → `Host a game`，大厅显示本机 IP 和端口 27420（`docs/screenshots/lan-host.png`）；
-2. 右边窗口当客户端：`LAN Multiplayer` → `Join a game` → 直接 `Connect`（127.0.0.1）；
+1. 左边窗口当主机：`Windows LAN` → `Host a game`，大厅显示本机 IP 和端口 27420（`docs/screenshots/lan-host.png`）；
+2. 右边窗口当客户端：`Windows LAN` → `Join a game` → 直接 `Connect`（127.0.0.1）；
 3. 主机进入选关界面（`docs/screenshots/level-select.png`），点第一关 `Training Kitchen`；
 4. 两边同时进入厨房（`docs/screenshots/kitchen.png` 主机视角，`docs/screenshots/lan-client.png` 客户端视角）；
 5. 客户端按住方向键右：2 号玩家往右走了一小段（右边紧挨着垃圾桶那一格，走到格子边界就被挡住了），主机和客户端画面里 2 号的新位置一模一样 —— 说明按键发到了主机、主机又把新位置同步回来了；

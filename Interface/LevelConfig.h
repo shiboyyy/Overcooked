@@ -1,8 +1,10 @@
-﻿// 定义订单生成安排 OrderSpawn 和关卡配置 LevelConfig。
+﻿// 声明关卡配置、出单安排、开局校验及 OC2 存读档。
 
 #pragma once
 
 #include "Ids.h"  // A 提供 RecipeId、LevelId、MapId。
+#include <cstddef>
+#include <iosfwd>
 #include <string>
 #include <utility>
 #include <vector>
@@ -14,6 +16,7 @@ struct OrderSpawn {
     double spawnAtSeconds = 0.0;  // 从开局算起的秒数。
     double lifetimeSeconds = 0.0;  // 有效期须为正。
     int points = 0;  // 成功交付这一张订单的分值，可以是 0。
+    bool requiresPackaging = false;  // 订单系统已支持。正式开局须等 B 提供打包状态。
 
     OrderSpawn() = default;
     OrderSpawn(RecipeId recipe, double at, double lifetime, int reward)
@@ -43,5 +46,17 @@ struct LevelConfig {
 
 const std::vector<LevelConfig>& DefaultLevels();
 bool IsValidLevel(const LevelConfig& level);
+
+// 编辑器控件和存读档校验共同使用的限制。
+constexpr double kEditorMinSeconds = 5.0;
+constexpr double kEditorMaxSeconds = 3600.0;
+constexpr std::size_t kEditorMaxNameBytes = 64;
+constexpr std::size_t kEditorMaxOrders = 64;
+constexpr std::size_t kEditorMaxFileBytes = 16384;
+
+bool ValidateEditableLevel(const LevelConfig& level, std::string& error);
+// 读取或校验失败时，保留调用者原有的关卡。传入的流可来自文件或测试。
+bool ReadLevel(std::istream& input, LevelConfig& level, std::string& error);
+bool WriteLevel(std::ostream& output, const LevelConfig& level, std::string& error);
 
 }  // namespace overcooked

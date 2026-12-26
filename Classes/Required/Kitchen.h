@@ -15,7 +15,8 @@ public:
     bool initialize(const MapDefinition& map) { return stations_.Initialize(map); }
     void advance(double seconds);
     CommandOutcome interact(const PlayerState& player, PlayerManager& players, OrderSystem& orders);
-    void copyTo(GameSnapshot& state) const;
+    // 先由对局写入玩家，再按同一时刻补齐每个工位的位置和物品。
+    void copyTo(GameSnapshot& state, const MapDefinition& map, double elapsed) const;
 
 private:
     ActionResult transfer(const StationState& station, ItemId& held);

@@ -14,6 +14,7 @@
 #include "ui/UIScale9Sprite.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <memory>
 #include <string>
@@ -285,6 +286,39 @@ void SetText(Label& label, const std::string& text) {
 }
 
 // 节点由场景树持有，HUD 统一管理文字、反馈的寿命和弹窗。
+// 每位玩家的文字、图标和资源路径一起更新，节点由场景树管理。
+struct HandDisplay {
+    Node* icon = nullptr;
+    Label* label = nullptr;
+    std::string iconPath;
+
+    void attach(Node& parent, float left, float y) {
+        icon = Node::create();
+        icon->setPosition(left + 24, y);
+        parent.addChild(icon);
+        label = AddText(parent, "", 12, left + 38, y, true);
+        label->setColor(kTextSoft);
+    }
+
+    void refresh(const GameSnapshot& state, std::size_t index) {
+        const bool visible = index < state.players.size();
+        label->setVisible(visible);
+        icon->setVisible(visible);
+        if (!visible) {
+            return;
+        }
+        const ItemId held = state.players[index].heldItem;
+        const auto* item = state.findItem(held);
+        const char* path = item ? GetFoodVisual(*item).iconPath : "";
+        if (iconPath != path) {
+            iconPath = path;
+            icon->removeAllChildren();
+            AddFoodIcon(*icon, path, 22, 0, 0);
+        }
+        SetText(*label, (index == 0 ? "1P  " : "2P  ") + ItemText(state, held));
+    }
+};
+
 struct Hud {
     Node* root = nullptr;
     Node* overlay = nullptr;
@@ -293,59 +327,60 @@ struct Hud {
     Label* stats = nullptr;
     Label* combo = nullptr;
     Node* orderList = nullptr;
-    Node* handIcons[2] = {nullptr, nullptr};
-    Label* handLabels[2] = {nullptr, nullptr};
-    std::string handIconPath[2];
-    std::vector<OrderId> visibleOrderIds;
-    std::vector<Label*> orderTimers;
-    std::vector<bool> orderTimerUrgent;
-    bool orderListInitialized = false;
+    std::array<HandDisplay, kMaxPlayerCount> hands;
+    struct OrderRow {
+        OrderId id;
+        Label* timer;
+        bool urgent = false;
+    };
+    std::vector<OrderRow> rows;
     bool statsUrgent = false;
     Label* feedback = nullptr;
     RecipeLookup lookup;
     float feedbackTime = 0.0f;
 
-    // 订单列表变化时才重新排版，每帧只刷新剩余秒数。
-    // 订单区在侧栏里：y 从 486 往下排（orderList 的原点在屏幕底部）。
+    // 订单编号顺序变化时重排，其他帧只更新现有标签。
     void refreshOrders(const GameSnapshot& state) {
-        std::vector<OrderId> activeIds;
-        for (const auto& order : state.orders) {
-            if (order.status == OrderStatus::Active) {
-                activeIds.push_back(order.orderId);
-            }
-        }
-        if (!orderListInitialized || activeIds != visibleOrderIds) {
-            orderListInitialized = true;
-            visibleOrderIds = std::move(activeIds);
-            orderList->removeAllChildren();
-            orderTimers.clear();
-            orderTimerUrgent.clear();
-            float centerY = 486.0f;
-            for (const auto& order : state.orders) {
-                if (order.status == OrderStatus::Active) {
-                    orderTimers.push_back(addOrder(order, centerY));
-                    orderTimerUrgent.push_back(false);
-                    centerY -= 78.0f;
-                }
-            }
-            if (orderTimers.empty()) {
-                AddText(*orderList, "暂无订单", 14, 107, 486)->setColor(kTextMuted);
-                AddText(*orderList, "等待新订单…", 12, 107, 464)->setColor(kTextMuted);
-            }
-        }
         std::size_t index = 0;
         for (const auto& order : state.orders) {
+            if (order.status != OrderStatus::Active) {
+                continue;
+            }
+            if (index == rows.size() || rows[index].id != order.orderId) {
+                rebuildOrders(state);
+                return;
+            }
+            auto& row = rows[index++];
+            SetText(*row.timer, Seconds(order.remainingSeconds));
+            const bool urgent = order.remainingSeconds <= 5.0;
+            if (urgent != row.urgent) {
+                row.urgent = urgent;
+                row.timer->setColor(urgent ? Color3B(205, 50, 40) : Color3B(150, 80, 30));
+            }
+        }
+        if (index != rows.size() || orderList->getChildrenCount() == 0) {
+            rebuildOrders(state);
+        }
+    }
+
+    void rebuildOrders(const GameSnapshot& state) {
+        orderList->removeAllChildren();
+        rows.clear();
+        for (const auto& order : state.orders) {
             if (order.status == OrderStatus::Active) {
-                auto* timer = orderTimers[index];
+                const float y = 486.0f - 78.0f * static_cast<float>(rows.size());
+                auto* timer = addOrder(order, y);
                 SetText(*timer, Seconds(order.remainingSeconds));
                 const bool urgent = order.remainingSeconds <= 5.0;
-                // setColor 只改顶点颜色，比 setTextColor 重建文字纹理便宜。
-                if (urgent != orderTimerUrgent[index]) {
-                    orderTimerUrgent[index] = urgent;
-                    timer->setColor(urgent ? Color3B(205, 50, 40) : Color3B(150, 80, 30));
+                if (urgent) {
+                    timer->setColor(Color3B(205, 50, 40));
                 }
-                ++index;
+                rows.push_back({order.orderId, timer, urgent});
             }
+        }
+        if (rows.empty()) {
+            AddText(*orderList, "暂无订单", 14, 107, 486)->setColor(kTextMuted);
+            AddText(*orderList, "等待新订单…", 12, 107, 464)->setColor(kTextMuted);
         }
     }
 
@@ -387,25 +422,6 @@ struct Hud {
             }
         }
         return timer;
-    }
-
-    void refreshHand(const GameSnapshot& state, int index, ItemId id, bool visible) {
-        if (!handLabels[index] || !handIcons[index]) {
-            return;
-        }
-        handLabels[index]->setVisible(visible);
-        handIcons[index]->setVisible(visible);
-        if (!visible) {
-            return;
-        }
-        const auto* item = state.findItem(id);
-        const char* path = item ? GetFoodVisual(*item).iconPath : "";
-        if (handIconPath[index] != path) {
-            handIconPath[index] = path;
-            handIcons[index]->removeAllChildren();
-            AddFoodIcon(*handIcons[index], path, 22, 0, 0);
-        }
-        SetText(*handLabels[index], (index == 0 ? "1P  " : "2P  ") + ItemText(state, id));
     }
 
     void message(const std::string& text, bool success = true) {
@@ -460,11 +476,13 @@ public:
             [self](Ref*) { self->openLevelSelect(); }, ButtonStyle::Orange, 360.0f, 66.0f, 28.0f);
         AddButton(*scene, "局域网联机", x, 256,
             [self](Ref*) { self->openLanMenu(); }, ButtonStyle::Teal, 360.0f, 58.0f, 24.0f);
-        AddButton(*scene, "退出游戏", x, 190,
+        AddButton(*scene, "关卡编辑器", x, 188,
+            [self](Ref*) { self->openLevelEditor(); }, ButtonStyle::Teal, 300.0f, 50.0f, 22.0f);
+        AddButton(*scene, "退出游戏", x, 130,
             [](Ref*) { Director::getInstance()->end(); }, ButtonStyle::Slate, 240.0f, 46.0f, 20.0f);
-        AddText(*scene, "WASD 移动  ·  空格 互动", 16, x, 126)->setColor(kTextSoft);
-        AddText(*scene, "双人同屏 2P：方向键移动 · 回车互动", 15, x, 98)->setColor(kTextMuted);
-        AddText(*scene, "小提示：装盘台的空盘拿不完，空手按互动键就能再拿一个。", 13, x, 52)
+        AddText(*scene, "WASD 移动  ·  空格 互动", 16, x, 82)->setColor(kTextSoft);
+        AddText(*scene, "双人同屏 2P：方向键移动 · 回车互动", 15, x, 56)->setColor(kTextMuted);
+        AddText(*scene, "小提示：装盘台的空盘拿不完，空手按互动键就能再拿一个。", 13, x, 28)
             ->setColor(Color3B(110, 140, 160));
         return scene;
     }
@@ -633,14 +651,8 @@ public:
         root->addChild(hud_.orderList);
 
         // 右侧栏下方：两名玩家的手持（1 号、2 号各一行）
-        for (int i = 0; i < 2; ++i) {
-            const float y = 196.0f - i * 26.0f;
-            hud_.handIcons[i] = Node::create();
-            hud_.handIcons[i]->setPosition(left + 24, y);
-            root->addChild(hud_.handIcons[i]);
-            // 系统字体 Label 在 Windows 上不支持 CLAMP，靠短文案控制宽度。
-            hud_.handLabels[i] = AddText(*root, "", 12, left + 38, y, true);
-            hud_.handLabels[i]->setColor(kTextSoft);
+        for (std::size_t i = 0; i < hud_.hands.size(); ++i) {
+            hud_.hands[i].attach(*root, left, 208.0f - 28.0f * static_cast<float>(i));
         }
         hud_.feedback = AddText(*root, "", 13, left + 16, 142, true);
         hud_.feedback->setColor(kTextOk);
@@ -678,11 +690,8 @@ public:
         } else {
             SetText(*hud_.combo, "");
         }
-        const int playerCount = static_cast<int>(state.players.size());
-        for (int i = 0; i < 2; ++i) {
-            const bool visible = i < playerCount;
-            const ItemId hand = visible ? state.players[static_cast<std::size_t>(i)].heldItem : kNoItem;
-            hud_.refreshHand(state, i, hand, visible);
+        for (std::size_t i = 0; i < hud_.hands.size(); ++i) {
+            hud_.hands[i].refresh(state, i);
         }
         hud_.refreshOrders(state);
     }
@@ -703,12 +712,13 @@ public:
         const auto phase = session.snapshot().phase;
         if (visible && !hud_.overlay && phase == RoundPhase::Running) {
             session.pause();
-            openOverlay(nullptr);
-        } else if (!visible && hud_.overlay && !hud_.overlayIsResult &&
-                   phase != RoundPhase::Finished) {
+            if (!clientSession_) openOverlay(nullptr);
+        } else if (!visible && hud_.overlay && !hud_.overlayIsResult && phase == RoundPhase::Paused) {
             session.resume();
-            hud_.closeOverlay();
-            kitchen_->SetPaused(false);
+            if (!clientSession_) {
+                hud_.closeOverlay();
+                kitchen_->SetPaused(false);
+            }
         }
     }
 
@@ -734,10 +744,28 @@ public:
     }
 
 private:
+    void openLevelEditor() {
+        auto self = shared_from_this();
+        auto* editor = CreateLevelEditorScene(editorDraft_,
+            [self](const LevelConfig& level) {
+                if (!self->startKitchen(level, *self->localSession_)) return false;
+                self->editorDraft_ = level;
+                self->playingEditorDraft_ = true;
+                return true;
+            },
+            [self] { self->showMainMenu(); });
+        if (editor) Director::getInstance()->replaceScene(editor);
+    }
+
     void openLevelSelect() {
         // 联机客户端没有选关权：回去就等于离开联机
         if (clientSession_) {
             showMainMenu();
+            return;
+        }
+        if (playingEditorDraft_) {
+            stopKitchen();
+            openLevelEditor();
             return;
         }
         showLevelSelect(DefaultLevels(), *session_);
@@ -754,6 +782,8 @@ private:
             kitchen_ = nullptr;
         }
         shownResultRound_ = kNoRound;
+        requestedRestartRound_ = kNoRound;
+        playingEditorDraft_ = false;
     }
 
     // 离开联机：把联机会话收掉，回到本地会话
@@ -767,42 +797,34 @@ private:
         if (kitchen_ || !session.startLevel(level)) {
             return false;
         }
-        // 联机主机只控制 1 号玩家；单机/同屏双人两个都控制
-        const unsigned int mask = (dynamic_cast<NetHostSession*>(&session) != nullptr) ? 0x1u : 0x3u;
+        // 主机只收 1 号玩家的键盘输入。同屏模式收两位玩家的输入。
+        const unsigned int mask = (&session == hostSession_.get()) ? 0x1u : 0x3u;
+        if (enterKitchen(session, level.mapId, mask)) {
+            return true;
+        }
+        session.leaveLevel();
+        return false;
+    }
+
+    // 客机接到房主的开局消息后直接进入场景，只收 2 号玩家输入。
+    bool startClientKitchen(MapId mapId) {
+        return clientSession_ && !kitchen_ && enterKitchen(*clientSession_, mapId, 0x2u);
+    }
+
+    bool enterKitchen(GameSession& session, MapId mapId, unsigned int playerMask) {
         auto self = shared_from_this();
-        kitchen_ = KitchenScene::createForSession(session, level.mapId,
+        kitchen_ = KitchenScene::createForSession(session, mapId,
             [self](float delta, const GameSnapshot& state, const CommandOutcome* outcome) {
                 self->onFrame(delta, state, outcome);
-            }, mask);
+            }, playerMask);
         if (!kitchen_) {
-            session.leaveLevel();
             return false;
         }
+
         session_ = &session;
         kitchen_->addChild(LayerColor::create(Color4B(19, 29, 43, 255)), -1);
         attachHud(*kitchen_, GetRecipe);
         refreshHud(session.snapshot());
-        Director::getInstance()->replaceScene(kitchen_);
-        return true;
-    }
-
-    // 联机客户端：等主机发来开局消息后进入厨房，只控制 2 号玩家
-    bool startClientKitchen(MapId mapId) {
-        if (kitchen_ || !clientSession_) {
-            return false;
-        }
-        auto self = shared_from_this();
-        kitchen_ = KitchenScene::createForSession(*clientSession_, mapId,
-            [self](float delta, const GameSnapshot& state, const CommandOutcome* outcome) {
-                self->onFrame(delta, state, outcome);
-            }, 0x2u);
-        if (!kitchen_) {
-            return false;
-        }
-        session_ = clientSession_.get();
-        kitchen_->addChild(LayerColor::create(Color4B(19, 29, 43, 255)), -1);
-        attachHud(*kitchen_, GetRecipe);
-        refreshHud(session_->snapshot());
         Director::getInstance()->replaceScene(kitchen_);
         return true;
     }
@@ -816,28 +838,25 @@ private:
             showMainMenu();
             return;
         }
+        if (hostSession_ || clientSession_) {
+            // 两端都能发请求，等房主快照确认之后再改变弹窗。
+            if (state.phase == RoundPhase::Paused && !hud_.overlay) {
+                openOverlay(nullptr);
+            } else if (state.phase == RoundPhase::Running && kitchen_->IsPaused()) {
+                const bool sameResult = hud_.overlayIsResult && shownResultRound_ == state.roundId;
+                if (!sameResult) {
+                    if (hud_.overlay) hud_.closeOverlay();
+                    kitchen_->SetPaused(false);
+                    hud_.message("");
+                }
+            }
+        }
         // 先更新上一条提示，再显示本帧的新结果，让新提示完整保留 3 秒。
         hud_.updateFeedback(delta);
         if (outcome && state.phase == RoundPhase::Running) {
             showActionFeedback(*outcome);
         }
         refreshHud(state);
-        // 联机时弹窗跟着主机快照走：
-        //   主机暂停了       -> 这边也弹出暂停页（不重复调 pause）
-        //   主机继续 / 重开了 -> 把暂停页收起来接着玩
-        //   新的一局开始了   -> 旧的结算页也收起来
-        if (kitchen_) {
-            if (state.phase == RoundPhase::Paused && !hud_.overlay) {
-                kitchen_->SetPaused(true);
-                openOverlay(nullptr);
-            } else if (state.phase == RoundPhase::Running && hud_.overlay) {
-                const bool staleResult = hud_.overlayIsResult && state.roundId != shownResultRound_;
-                if (!hud_.overlayIsResult || staleResult) {
-                    hud_.closeOverlay();
-                    kitchen_->SetPaused(false);
-                }
-            }
-        }
         RoundResult result;
         if (state.phase == RoundPhase::Finished && session_->tryGetResult(result)) {
             showResult(result, *session_);
@@ -859,6 +878,8 @@ private:
             dialog->setPosition(x, 330.0f);
             panel->addChild(dialog, -1);
         }
+        const char* backLabel = clientSession_ ? "离开房间" :
+            (playingEditorDraft_ ? "返回关卡编辑器" : "选择关卡");
         if (result) {
             AddGlow(*panel, x, 470, 150.0f, 170, 0);
             AddFoodIcon(*panel, result->reachedTarget ? "icons/trophy.png" : "icons/cross.png",
@@ -870,7 +891,7 @@ private:
                 ->setColor(Color3B(225, 235, 245));
             AddButton(*panel, "再来一局", x, 284, [this](Ref*) { restartFromOverlay(); },
                       ButtonStyle::Orange, 300.0f, 56.0f, 24.0f);
-            AddButton(*panel, "选择关卡", x, 214, [this](Ref*) { openLevelSelect(); },
+            AddButton(*panel, backLabel, x, 214, [this](Ref*) { openLevelSelect(); },
                       ButtonStyle::Teal, 260.0f, 48.0f, 22.0f);
         } else {
             AddFoodIcon(*panel, "icons/pause.png", 56, x, 486, 1);
@@ -880,7 +901,7 @@ private:
                       ButtonStyle::Orange, 300.0f, 56.0f, 24.0f);
             AddButton(*panel, "重新开始本局", x, 278, [this](Ref*) { restartFromOverlay(); },
                       ButtonStyle::Teal, 280.0f, 48.0f, 22.0f);
-            AddButton(*panel, "选择关卡", x, 206, [this](Ref*) { openLevelSelect(); },
+            AddButton(*panel, backLabel, x, 206, [this](Ref*) { openLevelSelect(); },
                       ButtonStyle::Slate, 260.0f, 48.0f, 22.0f);
         }
     }
@@ -888,6 +909,10 @@ private:
     void restartFromOverlay() {
         // 第一次重开会移除弹窗，后续点击不能再重置刚开始的那一局。
         if (!kitchen_ || !hud_.overlay) {
+            return;
+        }
+        const RoundId currentRound = session_->snapshot().roundId;
+        if (clientSession_ && currentRound == requestedRestartRound_) {
             return;
         }
         if (!session_->restartLevel()) {
@@ -901,6 +926,11 @@ private:
             return;
         }
 
+        if (clientSession_) {
+            // 客机等主机确认新局号，重复点击不会发送多次请求。
+            requestedRestartRound_ = currentRound;
+            return;
+        }
         // 新局已经是 Running。只恢复场景输入，避免把“重开”当作“继续”。
         hud_.closeOverlay();
         hud_.message("");
@@ -1068,6 +1098,13 @@ private:
 
     // 控制器由当前场景的回调持有，场景由 Director 管理。
     std::unique_ptr<GameSession> localSession_ = CreateGameSession();
+    LevelConfig editorDraft_ = [] {
+        auto level = DefaultLevels().front();
+        level.displayName = "自定义厨房";
+        return level;
+    }();
+    bool playingEditorDraft_ = false;
+    RoundId requestedRestartRound_ = kNoRound;
     std::unique_ptr<NetHostSession> hostSession_;
     std::unique_ptr<NetClientSession> clientSession_;
     GameSession* session_ = localSession_.get();

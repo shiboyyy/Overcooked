@@ -18,6 +18,7 @@ Cocos2d-x 4.0 + C++ 实现的俯视角限时厨房游戏，程序设计范式期
 - [七、局域网联机](#七局域网联机)
 - [八、目录结构](#八目录结构)
 - [九、模块分工与文档](#九模块分工与文档)
+  - [C 组的实现](#91-c-组的实现)
 - [十、测试](#十测试)
 - [十一、图标与素材来源](#十一图标与素材来源)
 - [十二、本次优化改动一览](#十二本次优化改动一览)
@@ -39,7 +40,7 @@ Cocos2d-x 4.0 + C++ 实现的俯视角限时厨房游戏，程序设计范式期
 5. 装好的菜拿到**出餐口**按交互交付：和当前某张订单对得上就得分，盘子和食材一起被收走（手变空）；对不上、没做完或者订单超时都不收。
 6. 订单在右侧栏：每单写着菜名、几分、还剩多少秒（从出单开始倒计时），下面列着要哪些食材。时间到了没交就作废。
 7. **连续出餐奖励**：30 秒内连着交单，从第 2 单起额外加分（第 2 连 +5、第 3 连 +10、第 4 连 +15、第 5 连起 +20）。
-8. 倒计时最后 10 秒数字会变红提醒；倒计时归零、**或者订单已经全部交完 / 全部过期**，本局立刻结束并弹出结算：达到目标分是「达成目标！」，可以点「再来一局」或「选择关卡」。
+8. 倒计时最后 10 秒数字会变红提醒；倒计时归零、**或者订单已经全部交完 / 全部过期**，本局立刻结束并弹出结算：达到目标分是「达成目标！」，可以点「再来一局」或「选择关卡」。如果稍后还有一张计划订单，暂时空栏时会继续计时。
 9. 按右侧栏底部的「暂停」按钮可以暂停（「继续游戏」/「重新开始本局」/「选择关卡」）。
 
 想扔东西：拿着东西对着**垃圾桶**按交互。
@@ -66,6 +67,7 @@ Cocos2d-x 4.0 + C++ 实现的俯视角限时厨房游戏，程序设计范式期
 |---|---|
 | `开始游戏`（橙色大按钮） | 进选关界面（再选单人 / 同屏双人） |
 | `局域网联机`（青色按钮） | 进局域网联机菜单（创建房间 / 加入房间） |
+| `关卡编辑器` | 选择内置地图并编辑出单规则，可保存、读档与试玩 |
 | `退出游戏`（灰色按钮） | 退出游戏 |
 
 ### 2.3 选关界面
@@ -76,7 +78,7 @@ Cocos2d-x 4.0 + C++ 实现的俯视角限时厨房游戏，程序设计范式期
 
 ### 2.4 局域网联机（两个人两台电脑）
 
-1. 两台电脑连**同一个局域网**。
+1. 两台 Windows 电脑连接**同一个局域网**，运行同一构建版本（联机协议 2）。
 2. 两台都打开游戏，主菜单点「局域网联机」：
    - **主机**点「创建房间（你是 1 号玩家）」，屏幕会显示本机 IP 和端口 `27420`；
    - **客户端**点「加入房间（你是 2 号玩家）」，用键盘把默认的 `127.0.0.1` 改成主机的 IP（数字键输入数字、`.` 输入点、`Backspace` 删除、`Enter` 或点「连接」连接）。
@@ -270,7 +272,7 @@ pixelY = (rows - row - 0.5) * kTileSize
 - **端口**：默认 `27420`。Windows 下用 `SO_EXCLUSIVEADDRUSE` 独占绑定 —— 端口被占就直接报错，不会「假装绑定成功却收不到连接」。选 27420 是因为 27015 常被苹果手机助手类软件占用。
 - **防火墙**：第一次运行时 Windows 会弹窗问是否允许访问网络，要点「允许」。
 
-**联机时的暂停 / 重开**：任意一边点「暂停」，两边的画面会同时弹出暂停页；任意一边点「继续游戏」两边一起继续；「重新开始本局」/「选择关卡」也是两边同步生效（都是通过主机的快照驱动的）。
+任意一边都可请求暂停、继续或重开，两端收到主机的新状态后同步。客机点「离开房间」回主菜单，主机点「选择关卡」回选关。联调和编辑器用法见 [C 组选做联调说明](docs/C-Optional-Integration.md)。
 
 **目前的限制**：只支持 1 主机 + 1 客户端（2 人）；没有断线重连（掉线回主菜单）；没有加密，只适合在信任的局域网里玩。完整清单和后续做法见 `docs/Enhancement.md` 第 11 节。
 
@@ -293,12 +295,12 @@ Overcooked/
 │   ├── Recipe.cpp             菜谱与成菜判定（B）
 │   ├── StationManager.cpp     工位、加工、供应（B）
 │   ├── FoodPresentation.cpp   食材/菜品的显示名和图标路径（B）
-│   ├── Required/              C：GameSession、OrderSystem、Kitchen、LevelConfig、GameUi
+│   ├── Required/              C：对局、订单、厨房交互、关卡、界面与规则编辑器
 │   └── AppDelegate.cpp        程序入口
 ├── tests/                单元测试（不依赖引擎，g++ 直接编译运行）
 │   ├── stub/cocos2d.h         只有 Vec2 的假引擎
 │   ├── README.md              测试说明
-│   └── *.cpp                  12 套测试
+│   └── *.cpp                  13 套测试
 ├── Resources/            图片、字体（CMake 构建时同步到运行目录）
 │   ├── icons/                 29 个 Twemoji 图标（界面 / 工位图标，CC-BY 4.0）
 │   ├── food/                  19 张食材 / 菜品图
@@ -318,7 +320,7 @@ Overcooked/
 |---|---|---|
 | **A 汪舒琪** | 角色移动 / 碰撞 / 交互判定、输入、地图与厨房场景；最终优化：联机、同屏双人、新地图/关卡、动态工位、连击、图标、测试 | `docs/A-Work.md`、`docs/Enhancement.md` |
 | **B shiboyu** | 食材、加工工位、菜谱、餐盘与出餐消耗、食物图标 | `docs/B-Cooking.md`、`docs/B-Serving-Update.md`、`docs/Batch1.md`~`Batch3.md`、`docs/Integration-5.10.4.md` |
-| **C YangNing** | 订单、计分、关卡流程、菜单 / 选关 / 订单栏 / 暂停 / 结算界面 | `Interface/overcooked-C-interface-delivery.md`、`Classes/Required/` 里的注释 |
+| **C YangNing** | 订单与计分、关卡流程、游戏界面、关卡规则编辑、Windows 联机联调 | [C 组的实现](#91-c-组的实现)、[选做联调说明](docs/C-Optional-Integration.md) |
 
 文档怎么找：
 
@@ -328,15 +330,53 @@ Overcooked/
 | 这次最终优化都改了什么（功能、文件清单、联机原理、改图方法） | `docs/Enhancement.md` |
 | 界面美化、全中文化、规则修正的逐项记录（改前 / 改后对照、验证记录、本机还要做的事） | `docs/Polish-Log.md` |
 | A 的模块说明与用到的 C++ 特性 | `docs/A-Work.md` |
-| B、C 的模块说明 | `docs/B-*.md`、`docs/Integration-5.10.4.md`、`Interface/overcooked-C-interface-delivery.md` |
+| C 的继承、结构体与 C++ 设计，A/B/C 源码来源核查 | [C 组设计与来源核查](docs/C-Design-and-Source-Review.md) |
+| B 的模块说明 | `docs/B-*.md`、`docs/Integration-5.10.4.md` |
+| C 的模块说明与用到的 C++ 特性 | [C 组的实现](#91-c-组的实现) |
 | 单元测试说明 | `tests/README.md` |
 | 实际运行截图 | `docs/screenshots/` |
+
+### 9.1 C 组的实现
+
+#### 负责范围
+
+- **基础功能**覆盖题目第 4 条的订单与计分，以及第 5 条的关卡流程。包括出单、订单超时、交付匹配、单局计时、暂停、重开和结算。
+- **界面**包括主菜单、选关、订单栏、手持物品、操作反馈和结算。C 从 A 提供的场景接收玩家操作，从 B 读取工位、餐盘、菜谱和图标数据。
+- **选做联调**增加关卡规则编辑器，并接上 Windows 联机的暂停、继续、重开和旧局指令过滤。联机沿用 A 的套接字和会话，外带订单已能在订单层匹配，实际打包工位和打包状态仍待接入。
+
+#### 文件清单
+
+| 路径 | 内容 |
+|---|---|
+| `Interface/LevelConfig.h`、`Classes/Required/LevelConfig.cpp` | 管理内置关卡和 `OC2` 存读档，校验出单时间、分数、地图供应和烤箱条件。 |
+| `Interface/OrderTypes.h`、`Interface/OrderSystem.h`、`Classes/Required/OrderSystem.cpp` | 定义订单状态和操作回执，依次出单、处理超时、匹配有效订单并返回本次得分。 |
+| `Interface/GameSession.h`、`Interface/GameSnapshot.h`、`Classes/Required/GameSession.cpp` | 管理一局从开局到结算的状态，统一推进玩家、工位和订单。快照供场景、界面与联机读取。 |
+| `Classes/Required/Kitchen.cpp` / `.h` | 把 A 的交互目标和手持物交给 B 处理，协调取放、加工、装盘和出餐后的手持槽更新。 |
+| `Interface/GameUi.h`、`Classes/Required/GameUi.cpp` | 实现菜单、选关、订单栏、暂停和结算，接入关卡编辑器与 Windows 联机界面。 |
+| `Interface/GameUi.h`、`Classes/Required/LevelEditorScene.cpp` | 编辑关名、人数、局时、目标分和订单配置，提供保存、加载与试玩。 |
+| `Interface/NetProtocol.h`、`Classes/NetProtocol.cpp`、`Interface/NetSession.h`、`Classes/NetSession.cpp` | 与 A 共用。检查协议版本、局号和输入字段，主机将移动和交互交给同一份对局处理。 |
+
+#### 关键接口与 C++ 用法
+
+| 设计 | 代码中的用法 |
+|---|---|
+| 对局接口与多态 | `GameSession` 提供统一入口，`LocalSession` 执行本地规则，联机会话通过同一接口接入界面。 |
+| STL 容器与智能指针 | `std::vector` 保存有序出单表和快照数据。`std::unique_ptr<Round>` 持有当前对局，重开时整体替换旧状态。 |
+| lambda、`std::function` 与 RAII | 订单匹配成功后才调用 B 的餐盘消费回调。`DeliveryGuard` 在离开作用域时自动恢复交付标记，防止回调重复完成同一订单。 |
+
+#### 怎么验证
+
+- `test_gameplay.cpp` 覆盖暂停、重开、超时和消费回调失败。`test_kitchen_flow.cpp` 模拟玩家移动、取料、加工和出餐，跑通四关。
+- `LevelEditorTest.cpp` 验证关卡存读、无效文件、试玩，以及普通单和外带单的匹配。`NetTest.cpp` 验证本机 TCP 回环、暂停恢复、重开和旧局指令过滤。
+- 游戏里从 **关卡编辑器** 进入关卡规则编辑器，依次修改、保存、加载、试玩。**局域网联机** 可在同一台电脑双开核对暂停和重开，两端使用同一构建版本。两台物理机联机待验证。
+
+[查看 C 的基础接口交付清单](Interface/overcooked-C-interface-delivery.md) · [查看选做文件与 A、B 待接接口](docs/C-Optional-Integration.md)
 
 ---
 
 ## 十、测试
 
-### 10.1 一键跑全部（12 套）
+### 10.1 一键跑全部（13 套）
 
 测试**不需要引擎、不需要开窗口**（`tests/stub/cocos2d.h` 提供了一个只有 `Vec2` 的替身），在仓库根目录执行：
 
@@ -349,7 +389,7 @@ bash tools/run_tests.sh
 | player_manager | `tests/test_player_manager.cpp` | 移动、碰撞、交互判定、手持槽、双人开局、异常输入 | 80 项全过 |
 | item_manager | `tests/ItemManagerTest.cpp` | 物品创建/删除、切/煎/烤、装盘、餐盘 | 39 项全过 |
 | recipe | `tests/RecipeTest.cpp` | 7 道菜的成菜判定 | 31 项全过 |
-| station | `tests/StationManagerTest.cpp` | 工位占用、供应、切/煎/烤、烧焦、丢弃、装盘 | 206 项全过 |
+| station | `tests/StationManagerTest.cpp` | 工位占用、供应、切/煎/烤、烧焦、丢弃、装盘 | 212 项全过 |
 | gameplay | `tests/test_gameplay.cpp` | 对局层的规则 | 通过 |
 | kitchen_flow | `tests/test_kitchen_flow.cpp` | 4 关全流程模拟（连击计分、烤箱、动态工位绕路） | 通过 |
 | single_cook | `tests/SinglePlayerCookingTest.cpp` | 单人做基础汉堡并交付 | 通过（17.509 秒，100 分） |
@@ -357,7 +397,8 @@ bash tools/run_tests.sh
 | recovery | `tests/CookingRecoveryTest.cpp` | 异常交付、超时、中断、烧焦恢复 | 6 项全过 |
 | duo | `tests/DuoSessionTest.cpp` | 双人争抢、双人计时、连续交付、暂停恢复、重开、结算 | 6 项全过 |
 | **enhancement** | `tests/EnhancementTest.cpp` | 新地图、动态工位、烤箱、新菜谱、连击、双人、关卡校验 | 58 项全过 |
-| **net** | `tests/NetTest.cpp` | 序列化往返、坏数据、本机回环联机全流程 | 29 项全过 |
+| **level_editor** | `tests/LevelEditorTest.cpp` | 关卡存读档、无效文件、试玩与外带订单匹配 | 通过 |
+| **net** | `tests/NetTest.cpp` | 序列化往返、异常输入、TCP 回环、回执和重开后丢弃旧指令 | 43 项全过 |
 
 说明：
 

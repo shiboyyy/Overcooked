@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # 用 g++ 编译并运行全部单元测试（不依赖引擎，也不用开窗口）
 # 用法：在仓库根目录执行  bash tools/run_tests.sh
-# 一共 12 套：player_manager / item_manager / recipe / station / gameplay /
+# 一共 13 套：player_manager / item_manager / recipe / station / gameplay /
 #            kitchen_flow / single_cook / food_delivery / recovery / duo /
-#            enhancement / net
+#            enhancement / level_editor / net
+set -e
 cd "$(dirname "$0")/.."
 GXX="D:/MinGW/mingw64/bin/g++.exe"
 [ -x "$GXX" ] || GXX=g++
@@ -18,11 +19,11 @@ run_one() {
     echo "❌ $name 编译失败"; head -12 "/tmp/oc_err_$name.txt"; return 1
   fi
   local log
-  log=$("$out" 2>&1)
-  local rc=$?
+  local rc=0
+  log=$("$out" 2>&1) || rc=$?
   local summary
   summary=$(echo "$log" | tail -4 | tr '\n' ' ')
-  if [ $rc -eq 0 ]; then echo "✅ $name  $summary"; else echo "❌ $name 运行失败: $summary"; echo "$log" | tail -15; fi
+  if [ $rc -eq 0 ]; then echo "✅ $name  $summary"; else echo "❌ $name 运行失败: $summary"; echo "$log" | tail -15; return "$rc"; fi
 }
 
 run_one player_manager tests/test_player_manager.cpp Classes/PlayerManager.cpp Classes/MapDefinition.cpp
@@ -36,4 +37,5 @@ run_one food_delivery  tests/FoodDeliveryTest.cpp $CORE
 run_one recovery       tests/CookingRecoveryTest.cpp $CORE
 run_one duo            tests/DuoSessionTest.cpp $CORE
 run_one enhancement    tests/EnhancementTest.cpp $CORE
+run_one level_editor  tests/LevelEditorTest.cpp $CORE
 run_one net            tests/NetTest.cpp $CORE Classes/NetProtocol.cpp Classes/NetSocket.cpp Classes/NetSession.cpp -lws2_32

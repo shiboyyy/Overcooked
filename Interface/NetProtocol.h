@@ -25,7 +25,7 @@
 namespace overcooked {
 namespace net {
 
-constexpr std::uint16_t kProtocolVersion = 1;
+constexpr std::uint16_t kProtocolVersion = 2;
 // 27015 常被苹果手机助手类软件占用，这里换一个不常用的端口
 constexpr unsigned short kDefaultPort = 27420;
 
@@ -58,8 +58,9 @@ bool DecodeStartLevel(const std::uint8_t* data, std::size_t size, StartLevelInfo
 std::vector<std::uint8_t> EncodeSnapshot(const GameSnapshot& state);
 bool DecodeSnapshot(const std::uint8_t* data, std::size_t size, GameSnapshot& out);
 
-std::vector<std::uint8_t> EncodeCommand(const PlayerCommand& command);
-bool DecodeCommand(const std::uint8_t* data, std::size_t size, PlayerCommand& out);
+// 版本 2 把局号放进输入消息。解析成功时同时写出指令和局号。
+std::vector<std::uint8_t> EncodeCommand(const PlayerCommand& command, RoundId roundId);
+bool DecodeCommand(const std::uint8_t* data, std::size_t size, PlayerCommand& out, RoundId& roundId);
 
 std::vector<std::uint8_t> EncodeOutcome(const CommandOutcome& outcome);
 bool DecodeOutcome(const std::uint8_t* data, std::size_t size, CommandOutcome& out);

@@ -5,6 +5,7 @@
 #include "NetProtocol.h"
 
 #include <cstring>
+#include <utility>
 
 namespace overcooked {
 namespace net {
@@ -50,6 +51,14 @@ public:
         if (!Need(1)) return 0;
         return data_[pos_++];
     }
+    // 协议中的开关只能写 0 或 1，损坏的按键值不能触发一次交互。
+    bool Flag() {
+        const auto value = U8();
+        if (value > 1) {
+            ok_ = false;
+        }
+        return value == 1;
+    }
     std::uint32_t U32() {
         if (!Need(4)) return 0;
         std::uint32_t value = (static_cast<std::uint32_t>(data_[pos_]) << 24) |
@@ -87,7 +96,7 @@ public:
 
 private:
     bool Need(std::size_t n) {
-        if (!ok_ || pos_ + n > size_) {
+        if (!ok_ || !data_ || n > size_ - pos_) {
             ok_ = false;
             return false;
         }
@@ -135,7 +144,7 @@ bool ReadPlayer(Reader& r, PlayerState& p) {
     p.target.station = r.I32();
     p.target.cell.col = r.I32();
     p.target.cell.row = r.I32();
-    p.target.inRange = r.U8() != 0;
+    p.target.inRange = r.Flag();
     return r.Ok();
 }
 
@@ -170,8 +179,9 @@ bool DecodeStartLevel(const std::uint8_t* data, std::size_t size, StartLevelInfo
 // -----------------------------------------------------------------------------
 // 玩家命令
 // -----------------------------------------------------------------------------
-std::vector<std::uint8_t> EncodeCommand(const PlayerCommand& command) {
+std::vector<std::uint8_t> EncodeCommand(const PlayerCommand& command, RoundId roundId) {
     Writer w;
+    w.I32(roundId);
     w.I32(command.player);
     w.I32(static_cast<std::int32_t>(command.move));
     w.U8(command.interactPressed ? 1 : 0);
@@ -179,17 +189,20 @@ std::vector<std::uint8_t> EncodeCommand(const PlayerCommand& command) {
     return w.Take();
 }
 
-bool DecodeCommand(const std::uint8_t* data, std::size_t size, PlayerCommand& out) {
+bool DecodeCommand(const std::uint8_t* data, std::size_t size, PlayerCommand& out, RoundId& roundId) {
     Reader r(data, size);
+    const RoundId receivedRound = r.I32();
     PlayerCommand command;
     command.player = r.I32();
     command.move = static_cast<MoveDir>(r.I32());
-    command.interactPressed = r.U8() != 0;
+    command.interactPressed = r.Flag();
     command.sequence = r.U32();
-    if (!r.Ok() || !r.AtEnd()) {
+    if (!r.Ok() || !r.AtEnd() || !IsValidId(receivedRound) ||
+        command.move < MoveDir::kNone || command.move > MoveDir::kDownRight) {
         return false;
     }
     out = command;
+    roundId = receivedRound;
     return true;
 }
 
@@ -212,10 +225,10 @@ std::vector<std::uint8_t> EncodeOutcome(const CommandOutcome& outcome) {
 bool DecodeOutcome(const std::uint8_t* data, std::size_t size, CommandOutcome& out) {
     Reader r(data, size);
     CommandOutcome outcome;
-    outcome.action.success = r.U8() != 0;
+    outcome.action.success = r.Flag();
     outcome.action.playerReason = static_cast<PlayerDenialReason>(r.I32());
     outcome.action.actionReason = static_cast<ActionDenialReason>(r.I32());
-    outcome.completedOrder = r.U8() != 0;
+    outcome.completedOrder = r.Flag();
     outcome.completedOrderId = r.I32();
     outcome.scoreDelta = r.I32();
     outcome.comboCount = r.I32();
@@ -286,6 +299,7 @@ std::vector<std::uint8_t> EncodeSnapshot(const GameSnapshot& state) {
         w.F64(order.remainingSeconds);
         w.I32(order.points);
         w.I32(static_cast<std::int32_t>(order.status));
+        w.U8(order.requiresPackaging ? 1 : 0);
     }
     return w.Take();
 }
@@ -359,6 +373,7 @@ bool DecodeSnapshot(const std::uint8_t* data, std::size_t size, GameSnapshot& ou
         order.remainingSeconds = r.F64();
         order.points = r.I32();
         order.status = static_cast<OrderStatus>(r.I32());
+        order.requiresPackaging = r.Flag();
     }
 
     if (!r.Ok() || !r.AtEnd()) {
