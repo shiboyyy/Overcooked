@@ -502,7 +502,7 @@ namespace overcooked
         {
             const ItemState* item = GetItem(contents.ingredients[i]);
 
-            if (item == nullptr ||s item->kind != ItemKind::Ingredient)
+            if (item == nullptr || item->kind != ItemKind::Ingredient)
             {
                 return false;
             }
