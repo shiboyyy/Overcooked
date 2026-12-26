@@ -1,20 +1,39 @@
-# Cocos2d-x 引擎
+# 本地引擎与构建输出
 /cocos2d/
-
-# 编译生成文件
 /win32-build/
+/win64-build/
 /build/
 /out/
+/cmake-build-*/
+/dist/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+CTestTestfile.cmake
+install_manifest.txt
+compile_commands.json
 
-# Visual Studio 临时文件
+# Visual Studio
 .vs/
 *.user
 *.suo
+*.ipch
+*.VC.db
+*.VC.opendb
 *.obj
 *.pdb
 *.ilk
 *.exe
+*.tlog
+*.idb
+*.iobj
+*.ipdb
 
-# 系统临时文件
+# 日志、脚本缓存与系统文件
+*.log
+/build_log.txt
+__pycache__/
+*.pyc
 .DS_Store
 Thumbs.db
+Desktop.ini
