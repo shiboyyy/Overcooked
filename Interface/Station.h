@@ -17,8 +17,7 @@ namespace overcooked
 {
 
     // 工位类型
-    enum class StationKind : std::int32_t
-    {
+    enum class StationKind : std::int32_t {
         kNone = 0,       // 无工位，占位使用
         kCrate,          // 食材箱
         kCuttingBoard,   // 切菜台
@@ -26,13 +25,14 @@ namespace overcooked
         kPlateStation,   // 装盘台
         kServingBin,     // 出餐口
         kTrash,          // 垃圾桶
-        kCounter         // 普通台面
+        kCounter,        // 普通台面
+        kOven            // 烤箱：把面包胚烤成焦香面包，烤久了会烤焦
     };
 
     // 工位枚举值总数，包含kNone
-    constexpr int kStationKindCount = 8;
+    constexpr int kStationKindCount = 9;
 
-    // 获取工位类型对应的英文名称
+    // 获取工位类型对应的中文名称（界面显示用）
     inline const char* StationKindName(StationKind kind)
     {
         switch (kind)
@@ -41,28 +41,31 @@ namespace overcooked
                 return "--";
 
             case StationKind::kCrate:
-                return "Crate";
+                return "食材箱";
 
             case StationKind::kCuttingBoard:
-                return "CuttingBoard";
+                return "切菜台";
 
             case StationKind::kStove:
-                return "Stove";
+                return "炉灶";
 
             case StationKind::kPlateStation:
-                return "PlateStation";
+                return "装盘台";
 
             case StationKind::kServingBin:
-                return "ServingBin";
+                return "出餐口";
 
             case StationKind::kTrash:
-                return "Trash";
+                return "垃圾桶";
 
             case StationKind::kCounter:
-                return "Counter";
+                return "普通台面";
+
+            case StationKind::kOven:
+                return "烤箱";
 
             default:
-                return "Unknown";
+                return "未知工位";
         }
     }
 
@@ -74,6 +77,7 @@ namespace overcooked
         Finished,       // 加工完成
         Burnt           // 已经烧焦
     };
+
 
     // 工位运行状态
     struct StationState

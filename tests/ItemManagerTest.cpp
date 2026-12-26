@@ -39,21 +39,15 @@ int main()
 
     // ===== 第一部分：物品基础管理 =====
 
-    ItemId bun = manager.CreateIngredient(
-        IngredientKind::Bun);
+    ItemId bun = manager.CreateIngredient(IngredientKind::Bun);
 
-    ItemId lettuce = manager.CreateIngredient(
-        IngredientKind::Lettuce);
+    ItemId lettuce = manager.CreateIngredient(IngredientKind::Lettuce);
 
-    ItemId tomato = manager.CreateIngredient(
-        IngredientKind::Tomato);
+    ItemId tomato = manager.CreateIngredient(IngredientKind::Tomato);
 
-    ItemId patty = manager.CreateIngredient(
-        IngredientKind::Patty);
+    ItemId patty = manager.CreateIngredient(IngredientKind::Patty);
 
-    Check(bun == 1 && lettuce == 2 &&
-        tomato == 3 && patty == 4,
-        "T01 Create ingredients");
+    Check(bun == 1 && lettuce == 2 && tomato == 3 && patty == 4, "T01 Create ingredients");
 
     ItemId plate = manager.CreatePlate();
 
@@ -77,27 +71,21 @@ int main()
         item->heatState == HeatState::Unheated,
         "T04 Query item");
 
-    Check(manager.GetItem(kNoItem) == nullptr,
-        "T05 Query invalid item");
+    Check(manager.GetItem(kNoItem) == nullptr, "T05 Query invalid item");
 
-    ItemId temp = manager.CreateIngredient(
-        IngredientKind::Bun);
+    ItemId temp = manager.CreateIngredient(IngredientKind::Bun);
 
     bool removed = manager.RemoveItem(temp);
 
-    Check(removed && !manager.HasItem(temp),
-        "T06 Remove item");
+    Check(removed && !manager.HasItem(temp), "T06 Remove item");
 
-    ItemId newItem = manager.CreateIngredient(
-        IngredientKind::Bun);
+    ItemId newItem = manager.CreateIngredient(IngredientKind::Bun);
 
-    Check(newItem == temp + 1,
-        "T07 Unique item ID");
+    Check(newItem == temp + 1, "T07 Unique item ID");
 
     // ===== 第二部分：食材切配 =====
 
-    Check(manager.IsIngredientReady(bun),
-        "T08 Bun is ready");
+    Check(manager.IsIngredientReady(bun), "T08 Bun is ready");
 
     bool lettuceBefore = manager.IsIngredientReady(lettuce);
 
@@ -161,8 +149,7 @@ int main()
         ActionDenialReason::kWrongIngredient,
         "T15 Reject cooking lettuce");
 
-    ItemId rawPatty = manager.CreateIngredient(
-        IngredientKind::Patty);
+    ItemId rawPatty = manager.CreateIngredient(IngredientKind::Patty);
 
     result = manager.BurnIngredient(rawPatty);
 
@@ -213,11 +200,9 @@ int main()
         !manager.HasItem(newItem) &&
         !manager.HasItem(rawPatty);
 
-    ItemId resetItem = manager.CreateIngredient(
-        IngredientKind::Bun);
+    ItemId resetItem = manager.CreateIngredient(IngredientKind::Bun);
 
-    Check(empty && resetItem == kMinItemId,
-      "T20 Reset manager");
+    Check(empty && resetItem == kMinItemId, "T20 Reset manager");
 
     // ===== 第五部分：餐盘管理测试 =====
 
@@ -229,27 +214,20 @@ int main()
     ItemId plateB = manager.CreatePlate();
 
     // 创建测试所需的食材
-    ItemId bunA = manager.CreateIngredient(
-        IngredientKind::Bun);
+    ItemId bunA = manager.CreateIngredient(IngredientKind::Bun);
 
-    ItemId bunB = manager.CreateIngredient(
-        IngredientKind::Bun);
+    ItemId bunB = manager.CreateIngredient(IngredientKind::Bun);
 
-    ItemId lettuceA = manager.CreateIngredient(
-        IngredientKind::Lettuce);
+    ItemId lettuceA = manager.CreateIngredient(IngredientKind::Lettuce);
 
-    ItemId tomatoA = manager.CreateIngredient(
-        IngredientKind::Tomato);
+    ItemId tomatoA = manager.CreateIngredient(IngredientKind::Tomato);
 
-    ItemId pattyA = manager.CreateIngredient(
-        IngredientKind::Patty);
+    ItemId pattyA = manager.CreateIngredient(IngredientKind::Patty);
 
-    ItemId burntPatty = manager.CreateIngredient(
-        IngredientKind::Patty);
+    ItemId burntPatty = manager.CreateIngredient(IngredientKind::Patty);
 
     // T21 创建空餐盘
-    const PlateContents* contents =
-        manager.GetPlateContents(plateA);
+    const PlateContents* contents = manager.GetPlateContents(plateA);
 
     Check(contents != nullptr &&
           contents->plateId == plateA &&
@@ -270,8 +248,7 @@ int main()
           "T22 Add bun to plate");
 
     // T23 拒绝未切配的生菜
-    result = manager.AddIngredientToPlate(
-        plateA, lettuceA);
+    result = manager.AddIngredientToPlate(plateA, lettuceA);
 
     Check(!result.success &&
           result.actionReason ==
@@ -282,16 +259,12 @@ int main()
     // T24 装入已切配的生菜
     manager.ChopIngredient(lettuceA);
 
-    result = manager.AddIngredientToPlate(
-        plateA, lettuceA);
+    result = manager.AddIngredientToPlate(plateA, lettuceA);
 
-    Check(result.success &&
-          manager.IsIngredientInPlate(lettuceA),
-          "T24 Add chopped lettuce");
+    Check(result.success && manager.IsIngredientInPlate(lettuceA), "T24 Add chopped lettuce");
 
     // T25 拒绝未煎熟的肉饼
-    result = manager.AddIngredientToPlate(
-        plateA, pattyA);
+    result = manager.AddIngredientToPlate(plateA, pattyA);
 
     Check(!result.success &&
           result.actionReason ==
@@ -303,8 +276,7 @@ int main()
     manager.CookIngredient(burntPatty);
     manager.BurnIngredient(burntPatty);
 
-    result = manager.AddIngredientToPlate(
-        plateA, burntPatty);
+    result = manager.AddIngredientToPlate(plateA, burntPatty);
 
     Check(!result.success &&
           result.actionReason ==
@@ -313,8 +285,7 @@ int main()
           "T26 Reject burnt patty");
 
     // T27 拒绝重复装入同一个食材
-    result = manager.AddIngredientToPlate(
-        plateA, bunA);
+    result = manager.AddIngredientToPlate(plateA, bunA);
 
     Check(!result.success &&
           result.actionReason ==
@@ -322,8 +293,7 @@ int main()
           "T27 Reject repeated item");
 
     // T28 拒绝同类食材重复装盘
-    result = manager.AddIngredientToPlate(
-        plateA, bunB);
+    result = manager.AddIngredientToPlate(plateA, bunB);
 
     Check(!result.success &&
           result.actionReason ==
@@ -332,8 +302,7 @@ int main()
           "T28 Reject duplicate ingredient type");
 
     // T29 拒绝同一食材装入不同餐盘
-    result = manager.AddIngredientToPlate(
-        plateB, bunA);
+    result = manager.AddIngredientToPlate(plateB, bunA);
 
     contents = manager.GetPlateContents(plateB);
 
@@ -348,11 +317,9 @@ int main()
     manager.ChopIngredient(tomatoA);
     manager.CookIngredient(pattyA);
 
-    ActionResult tomatoResult =
-        manager.AddIngredientToPlate(plateA, tomatoA);
+    ActionResult tomatoResult = manager.AddIngredientToPlate(plateA, tomatoA);
 
-    ActionResult pattyResult =
-        manager.AddIngredientToPlate(plateA, pattyA);
+    ActionResult pattyResult = manager.AddIngredientToPlate(plateA, pattyA);
 
     contents = manager.GetPlateContents(plateA);
 
@@ -367,8 +334,7 @@ int main()
           "T30 Assemble four ingredients");
 
     // T31 拒绝超过餐盘容量
-    result = manager.AddIngredientToPlate(
-        plateA, bunB);
+    result = manager.AddIngredientToPlate(plateA, bunB);
 
     contents = manager.GetPlateContents(plateA);
 
@@ -381,14 +347,11 @@ int main()
           "T31 Reject full plate");
 
     // T32 拒绝加工已经装盘的食材
-    ActionResult chopResult =
-        manager.ChopIngredient(lettuceA);
+    ActionResult chopResult = manager.ChopIngredient(lettuceA);
 
-    ActionResult cookResult =
-        manager.CookIngredient(pattyA);
+    ActionResult cookResult = manager.CookIngredient(pattyA);
 
-    ActionResult burnResult =
-        manager.BurnIngredient(pattyA);
+    ActionResult burnResult = manager.BurnIngredient(pattyA);
 
     item = manager.GetItem(pattyA);
 
@@ -400,8 +363,7 @@ int main()
           "T32 Reject processing plated ingredients");
 
     // T33 删除食材后同步更新餐盘
-    bool removedIngredient =
-        manager.RemoveItem(tomatoA);
+    bool removedIngredient = manager.RemoveItem(tomatoA);
 
     contents = manager.GetPlateContents(plateA);
 
@@ -433,11 +395,9 @@ int main()
     // T35 删除餐盘及其中的食材
     ItemId plateC = manager.CreatePlate();
 
-    ItemId bunC = manager.CreateIngredient(
-        IngredientKind::Bun);
+    ItemId bunC = manager.CreateIngredient(IngredientKind::Bun);
 
-    result = manager.AddIngredientToPlate(
-        plateC, bunC);
+    result = manager.AddIngredientToPlate(plateC, bunC);
 
     bool removedPlate = manager.RemoveItem(plateC);
 
@@ -456,8 +416,7 @@ int main()
           "T36 Reject invalid plate");
 
     // T37 重置系统后清空餐盘数据
-    result = manager.AddIngredientToPlate(
-        plateB, bunB);
+    result = manager.AddIngredientToPlate(plateB, bunB);
 
     manager.Reset();
 
@@ -471,8 +430,7 @@ int main()
         !manager.HasItem(bunB) &&
         !manager.HasItem(burntPatty);
 
-    bool relationsEmpty =
-        !manager.IsIngredientInPlate(bunB);
+    bool relationsEmpty = !manager.IsIngredientInPlate(bunB);
 
     ItemId newPlate = manager.CreatePlate();
 
@@ -492,18 +450,14 @@ int main()
         ItemManager invalidItemManager;
 
         // T38 拒绝创建非法枚举值对应的食材
-        ItemId invalidId = invalidItemManager.CreateIngredient(
-            static_cast<IngredientKind>(999));
+        ItemId invalidId = invalidItemManager.CreateIngredient(static_cast<IngredientKind>(999));
 
-        Check(invalidId == kNoItem,
-              "T38 Reject invalid ingredient enum");
+        Check(invalidId == kNoItem, "T38 Reject invalid ingredient enum");
 
         // T39 非法操作不应消耗物品编号
-        ItemId validId = invalidItemManager.CreateIngredient(
-            IngredientKind::Bun);
+        ItemId validId = invalidItemManager.CreateIngredient(IngredientKind::Bun);
 
-        Check(validId == kMinItemId,
-              "T39 Invalid ingredient does not consume ID");
+        Check(validId == kMinItemId, "T39 Invalid ingredient does not consume ID");
     }
 
     // 输出测试结果

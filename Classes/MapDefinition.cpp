@@ -12,10 +12,21 @@
 //
 // 【图例】
 //     #  墙            .  地板（能走）
-//     C  取料点        B  砧板（切配）
-//     S  炉灶（加热）  P  装盘台
+//     B  砧板（切配）  S  炉灶（加热）
+//     O  烤箱（烤面包胚）  P  装盘台
 //     V  出餐口        X  垃圾桶（清理/丢弃）
+//     =  普通台面（空着能放餐盘 / 食材，也可以把餐盘放在这里再往上装食材）
 //     1  玩家 1 出生点 2  玩家 2 出生点
+//
+//  取料点（都是 kCrate 类型，靠字符区分出什么食材）：
+//     c  面包胚  g  生菜  t  番茄  m  肉饼  z  芝士
+//     C  取料点，但没配食材（保留给临时测试用；正式地图不该出现）
+//
+//  动态工位（会移动的普通台面，像一辆来回推的小餐车）：
+//     M  小餐车的第一个位置   n  小餐车的第二个位置（两个字符配成一对）
+//
+//   为什么不给每种食材造一个工位类型：四种取料点的行为完全一样，
+//   只是出的食材不同，用同一个 kCrate + 一个食材字段就够了。
 //
 // 【注意】每一行的字符数必须完全一致（都是 cols 个），
 //         否则这张图会错位。改动的时候数一数。
@@ -36,12 +47,12 @@ namespace {
 const char* const kMapTest01Lines[] = {
     "################",
     "#..............#",
-    "#..C..B..S..P..#",
+    "#..c..g..t..m..#",
     "#..............#",
-    "#..1...........#",
+    "#..B..S..P..V..#",
     "#..............#",
-    "#..V..X........#",
-    "#..............#",
+    "#..1.......2X..#",
+    "#.=..=..=......#",
     "################",
 };
 const int kMapTest01LineCount = 9;
@@ -54,15 +65,51 @@ const int kMapTest01LineCount = 9;
 const char* const kMapTest02Lines[] = {
     "################",
     "#..............#",
-    "#.C.B......V.X.#",
+    "#.c..g..t..m...#",
+    "#..B........P..#",
     "#..............#",
-    "#....S....P....#",
-    "#..............#",
+    "#..S........V..#",
     "#....1....2....#",
-    "#..............#",
+    "#.=..=..X..=...#",
     "################",
 };
 const int kMapTest02LineCount = 9;
+
+// -----------------------------------------------------------------------------
+// 三号图：烤箱厨房。多了烤箱 O 和芝士箱 z，中间还有一辆来回移动的小餐车 M/n。
+// 18 列 x 10 行
+// -----------------------------------------------------------------------------
+const char* const kMapTest03Lines[] = {
+    "##################",
+    "#................#",
+    "#..c..g..t..m..z.#",
+    "#................#",
+    "#..B..S..O..P..V.#",
+    "#....M..n........#",
+    "#..1.......2.....#",
+    "#................#",
+    "#..=..=..X..=....#",
+    "##################",
+};
+const int kMapTest03LineCount = 10;
+
+// -----------------------------------------------------------------------------
+// 四号图：大厨房。两条加工线（两个砧板、两个炉灶），加一台烤箱和一辆小餐车。
+// 18 列 x 10 行
+// -----------------------------------------------------------------------------
+const char* const kMapTest04Lines[] = {
+    "##################",
+    "#.c..g..t..m..z..#",
+    "#................#",
+    "#..B..S..O..P..V.#",
+    "#................#",
+    "#..B..S..P.......#",
+    "#....M..n........#",
+    "#..1.........2...#",
+    "#..=..=.X..=.....#",
+    "##################",
+};
+const int kMapTest04LineCount = 10;
 
 // -----------------------------------------------------------------------------
 // 猜一个工位的朝向：看它上下左右哪一个方向是能走的地板，就朝那边。
@@ -112,6 +159,7 @@ MapDefinition BuildFromAscii(MapId id,
     map.tiles.assign(static_cast<std::size_t>(map.cols * map.rows), TileKind::kFloor);
 
     StationId nextStationId = kMinStationId;  // 工位编号从 1 开始，本图内唯一
+    int lastMovingIndex = -1;                 // 还没配对到终点的小餐车（'M'）
 
     for (int row = 0; row < map.rows; ++row) {
         const int lineLength = static_cast<int>(std::strlen(lines[row]));
@@ -124,6 +172,8 @@ MapDefinition BuildFromAscii(MapId id,
             const char ch = lines[row][col];
 
             StationKind kind = StationKind::kNone;
+            IngredientKind ingredient = IngredientKind::None;
+            bool moving = false;
 
             switch (ch) {
                 case '#':
@@ -137,12 +187,31 @@ MapDefinition BuildFromAscii(MapId id,
                 case '2':
                     map.spawnPoints.push_back(GridPos(col, row));
                     continue;
+                // 取料点：四个字符共用 kCrate 类型，靠 providesIngredient 区分食材
                 case 'C': kind = StationKind::kCrate;        break;
+                case 'c': kind = StationKind::kCrate;        ingredient = IngredientKind::Bun;     break;
+                case 'g': kind = StationKind::kCrate;        ingredient = IngredientKind::Lettuce; break;
+                case 't': kind = StationKind::kCrate;        ingredient = IngredientKind::Tomato;  break;
+                case 'm': kind = StationKind::kCrate;        ingredient = IngredientKind::Patty;   break;
+                case 'z': kind = StationKind::kCrate;        ingredient = IngredientKind::Cheese;  break;
                 case 'B': kind = StationKind::kCuttingBoard; break;
                 case 'S': kind = StationKind::kStove;        break;
+                case 'O': kind = StationKind::kOven;         break;
                 case 'P': kind = StationKind::kPlateStation; break;
                 case 'V': kind = StationKind::kServingBin;   break;
                 case 'X': kind = StationKind::kTrash;        break;
+                case '=': kind = StationKind::kCounter;      break;  // 静止的普通台面
+                case 'M': kind = StationKind::kCounter;      moving = true; break;
+                case 'n':
+                {
+                    // 小餐车的第二个位置：把最近一个还没配对的 M 的巡逻点设在这里
+                    if (lastMovingIndex >= 0) {
+                        map.stations[static_cast<std::size_t>(lastMovingIndex)].patrolCell =
+                            GridPos(col, row);
+                        lastMovingIndex = -1;
+                    }
+                    continue;
+                }
                 default:  continue;  // 不认识的字符直接忽略
             }
 
@@ -150,16 +219,27 @@ MapDefinition BuildFromAscii(MapId id,
             placement.id = nextStationId;
             placement.kind = kind;
             placement.cell = GridPos(col, row);
+            placement.providesIngredient = ingredient;
+            placement.moves = moving;
             map.stations.push_back(placement);
+
+            if (moving) {
+                lastMovingIndex = static_cast<int>(map.stations.size()) - 1;
+            }
 
             ++nextStationId;
         }
     }
 
     // 第二遍再算朝向。必须等墙和地板都填完，否则算不准。
+    // 动态工位要同时避开起点和巡逻点两个格子，免得把朝向算到另一头去。
     for (std::size_t i = 0; i < map.stations.size(); ++i) {
-        map.stations[i].facing =
-            GuessStationFacing(map.tiles, map.cols, map.rows, map.stations[i].cell);
+        StationPlacement& station = map.stations[i];
+        station.facing =
+            GuessStationFacing(map.tiles, map.cols, map.rows, station.cell);
+        if (station.moves && station.patrolCell == station.cell) {
+            station.moves = false;  // 没配到终点（漏写 n）就当作普通台面
+        }
     }
 
     return map;
@@ -174,6 +254,8 @@ const std::vector<MapDefinition>& AllMaps() {
         std::vector<MapDefinition> maps;
         maps.push_back(BuildFromAscii(1, "TestKitchen01", kMapTest01Lines, kMapTest01LineCount));
         maps.push_back(BuildFromAscii(2, "TestKitchen02", kMapTest02Lines, kMapTest02LineCount));
+        maps.push_back(BuildFromAscii(3, "OvenKitchen", kMapTest03Lines, kMapTest03LineCount));
+        maps.push_back(BuildFromAscii(4, "GrandKitchen", kMapTest04Lines, kMapTest04LineCount));
         return maps;
     }();
     return kMaps;

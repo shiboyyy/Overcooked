@@ -1,4 +1,4 @@
-/**
+﻿/**
  * 文件名称：ItemManager.cpp
  * 文件功能：实现物品管理模块的具体功能。
  * 包括物品编号分配、物品创建与删除、
@@ -30,14 +30,14 @@ namespace overcooked
 
  
     // 创建食材
-    ItemId ItemManager::CreateIngredient(
-        IngredientKind ingredient)
+    ItemId ItemManager::CreateIngredient(IngredientKind ingredient)
     {
-        // 检查食材类型是否合法
+        // 检查食材类型是否合法（新增芝士）
         if (ingredient != IngredientKind::Bun &&
             ingredient != IngredientKind::Lettuce &&
             ingredient != IngredientKind::Tomato &&
-            ingredient != IngredientKind::Patty)
+            ingredient != IngredientKind::Patty &&
+            ingredient != IngredientKind::Cheese)
         {
             return kNoItem;
         }
@@ -190,12 +190,12 @@ namespace overcooked
         if (IsIngredientInPlate(id))
         {
             result.actionReason = ActionDenialReason::kWrongItem;
+
             return result;
         }
 
         // 只有生菜和番茄可以切配
-        if (item.ingredient != IngredientKind::Lettuce &&
-            item.ingredient != IngredientKind::Tomato)
+        if (item.ingredient != IngredientKind::Lettuce && item.ingredient != IngredientKind::Tomato)
         {
             result.actionReason = ActionDenialReason::kWrongIngredient;
             return result;
@@ -242,8 +242,8 @@ namespace overcooked
             return result;
         }
 
-        // 只有肉饼可以加热
-        if (item.ingredient != IngredientKind::Patty)
+        // 肉饼在炉灶上煎熟，面包胚在烤箱里烤香；其他食材不能加热
+        if (item.ingredient != IngredientKind::Patty && item.ingredient != IngredientKind::Bun)
         {
             result.actionReason = ActionDenialReason::kWrongIngredient;
             return result;
@@ -291,10 +291,12 @@ namespace overcooked
         if (IsIngredientInPlate(id))
         {
             result.actionReason = ActionDenialReason::kWrongItem;
+
             return result;
         }
 
-        if (item.ingredient != IngredientKind::Patty)
+        // 炉灶上的肉饼、烤箱里的面包胚都会烧焦
+        if (item.ingredient != IngredientKind::Patty && item.ingredient != IngredientKind::Bun)
         {
             result.actionReason = ActionDenialReason::kWrongIngredient;
             return result;
@@ -306,7 +308,7 @@ namespace overcooked
             return result;
         }
 
-        // 必须先煎熟，才能进入烧焦状态
+        // 必须先煎熟/烤好，才能进入烧焦状态
         if (item.heatState != HeatState::Cooked)
         {
             result.actionReason = ActionDenialReason::kWrongItem;
@@ -351,14 +353,16 @@ namespace overcooked
             case IngredientKind::Patty:
                 return item->heatState == HeatState::Cooked;
 
+            case IngredientKind::Cheese:
+                return true;
+
             default:
                 return false;
         }
     }
 
     // 查询餐盘内容
-    const PlateContents* ItemManager::GetPlateContents(
-        ItemId plateId) const
+    const PlateContents* ItemManager::GetPlateContents(ItemId plateId) const
     {
         auto it = plates.find(plateId);
 
@@ -371,14 +375,12 @@ namespace overcooked
     }
 
     // 判断食材是否已经装盘
-    bool ItemManager::IsIngredientInPlate(
-        ItemId ingredientId) const
+    bool ItemManager::IsIngredientInPlate(ItemId ingredientId) const
     {
         // 遍历所有餐盘
         for (const auto& entry : plates)
         {
-            const auto& ingredients =
-                entry.second.ingredients;
+            const auto& ingredients = entry.second.ingredients;
 
             // 遍历当前餐盘中的食材
             for (size_t i = 0; i < ingredients.size(); i++)

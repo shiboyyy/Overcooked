@@ -47,7 +47,8 @@ public:
     // 从食材箱获取食材
     ActionResult SupplyIngredient(StationId id, ItemManager& itemManager, ItemId& heldItem);
 
-    // 从装盘台获取空餐盘
+    // 从装盘台拿一个干净的空餐盘。装盘台就是盘子堆，不限量：
+    // 就算台面上已经放着餐盘，空手时照样能再领一个新盘子。
     ActionResult SupplyPlate(StationId id, ItemManager& itemManager, ItemId& heldItem);
 
     // ===== 物品转移功能 =====
@@ -76,8 +77,16 @@ public:
 
     // ===== 装盘与出餐 =====
 
-    // 将手持食材加入工位上的餐盘
+    // 将手持食材加入工位上的餐盘（装盘台或放着餐盘的普通台面）
     ActionResult AssembleDish(StationId id, ItemManager& itemManager, ItemId& heldItem);
+
+    // 端着餐盘时，把工位上已经加工好的食材直接装进手里的餐盘，工位随即清空。
+    // 工位正在加工时拒绝（kProcessing），食材不满足装盘条件时原样留在工位上。
+    ActionResult PlateFromStation(StationId id, ItemManager& itemManager, ItemId& heldItem);
+
+    // 端着餐盘时，直接从食材箱取一份食材装进手里的餐盘，餐盘仍拿在手上。
+    // 食材不能装盘（生菜/番茄没切、肉饼没熟、重复、盘满）时撤掉这份食材并说明原因。
+    ActionResult PlateFromCrate(StationId id, ItemManager& itemManager, ItemId& heldItem);
 
     // 检查玩家手中的菜品是否满足出餐条件，不消耗物品
     // 失败时将dish恢复为默认值
@@ -101,6 +110,13 @@ private:
 
     // 更新炉灶加工状态
     void UpdateStove(StationState& station, float deltaTime, ItemManager& itemManager);
+
+    // 更新烤箱加工状态（面包胚烤香，烤过头变焦）
+    void UpdateOven(StationState& station, float deltaTime, ItemManager& itemManager);
+
+    // 烤箱烤香时间与烤焦时间，单位为秒
+    static const float kOvenTime;
+    static const float kOvenBurnTime;
 };
 
 } // namespace overcooked

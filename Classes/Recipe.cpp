@@ -10,48 +10,40 @@
 #include "ItemManager.h"
 #include <cstddef>
 
-namespace overcooked
-{
+namespace overcooked {
 
     // 获取全部菜谱
     const std::vector<RecipeDef>& GetAllRecipes()
     {
         // 定义四种食材的加工要求
-        static const IngredientRequirement bun = 
-        {
-            IngredientKind::Bun,
-            1,
-            CutState::Raw,
-            HeatState::Unheated
+        static const IngredientRequirement bun = {
+            IngredientKind::Bun, 1, CutState::Raw, HeatState::Unheated
         };
 
-        static const IngredientRequirement patty = 
-        {
-            IngredientKind::Patty,
-            1,
-            CutState::Raw,
-            HeatState::Cooked
+        static const IngredientRequirement patty = {
+            IngredientKind::Patty, 1, CutState::Raw, HeatState::Cooked
         };
 
-        static const IngredientRequirement lettuce = 
-        {
-            IngredientKind::Lettuce,
-            1,
-            CutState::Chopped,
-            HeatState::Unheated
+        static const IngredientRequirement lettuce = {
+            IngredientKind::Lettuce, 1, CutState::Chopped, HeatState::Unheated
         };
 
-        static const IngredientRequirement tomato = 
-        {
-            IngredientKind::Tomato,
-            1,
-            CutState::Chopped,
-            HeatState::Unheated
+        static const IngredientRequirement tomato = {
+            IngredientKind::Tomato, 1, CutState::Chopped, HeatState::Unheated
+        };
+
+        // 烤过的面包胚：heatState 变成 Cooked（烤箱烤香），和生面包胚区分开
+        static const IngredientRequirement toastedBun = {
+            IngredientKind::Bun, 1, CutState::Raw, HeatState::Cooked
+        };
+
+        // 芝士：从取料箱拿出来就能直接装盘
+        static const IngredientRequirement cheese = {
+            IngredientKind::Cheese, 1, CutState::Raw, HeatState::Unheated
         };
 
         // 初始化全部菜谱
-        static const std::vector<RecipeDef> recipes = 
-        {
+        static const std::vector<RecipeDef> recipes = {
 
             // 基础汉堡
             {
@@ -82,6 +74,30 @@ namespace overcooked
                 kDeluxeBurger,
                 "豪华汉堡",
                 {bun, patty, lettuce, tomato},
+                true
+            },
+
+            // 芝士汉堡
+            {
+                kCheeseBurger,
+                "芝士汉堡",
+                {bun, patty, cheese},
+                true
+            },
+
+            // 烤面包汉堡：面包胚要先放进烤箱烤香
+            {
+                kToastedBurger,
+                "烤面包汉堡",
+                {toastedBun, patty},
+                true
+            },
+
+            // 豪华烤堡：烤香面包 + 肉饼 + 生菜 + 番茄
+            {
+                kToastedDeluxe,
+                "豪华烤堡",
+                {toastedBun, patty, lettuce, tomato},
                 true
             }
         };
@@ -151,14 +167,16 @@ namespace overcooked
         std::vector<bool> matched(contents->ingredients.size(), false);
 
         // 4. 逐项检查菜谱中的食材要求
-        for (std::size_t i = 0; i < recipe.ingredients.size(); i++)
+        for (std::size_t i = 0;
+            i < recipe.ingredients.size(); i++)
         {
             const IngredientRequirement& requirement = recipe.ingredients[i];
 
             int count = 0;
 
             // 遍历餐盘中的实际食材
-            for (std::size_t j = 0; j < contents->ingredients.size(); j++)
+            for (std::size_t j = 0;
+                j < contents->ingredients.size(); j++)
             {
                 // 跳过已经匹配的食材
                 if (matched[j])
@@ -204,7 +222,7 @@ namespace overcooked
     }
 
     // 根据餐盘内容判断最终菜品
-    DishInfo EvaluateDish(const ItemManager& manager,ItemId plateId)
+    DishInfo EvaluateDish(const ItemManager& manager, ItemId plateId)
     {
         // 初始化默认判定结果
         DishInfo dish;

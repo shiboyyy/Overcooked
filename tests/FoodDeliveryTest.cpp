@@ -24,14 +24,17 @@ int main() {
     using I = IngredientKind;
     for (auto kind : {I::Bun, I::Patty, I::Tomato, I::Lettuce})
         checkIcon(GetFoodVisual(kind).iconPath);
-    assert(std::string(GetFoodVisual(I::Patty).label) == "Patty");
+    assert(std::string(GetFoodVisual(I::Patty).label) == "肉饼");
     assert(std::string(GetBurgerIcon(kNoRecipe)).empty());
     ItemId held = kNoItem;
     assert(!ConsumeServedDish(items, held));
     held = items.CreateIngredient(I::Patty);
     assert(items.CookIngredient(held).success && items.BurnIngredient(held).success);
     auto burnt = GetFoodVisual(*items.GetItem(held));
-    assert(std::string(burnt.label) == "Burnt Patty");
+    assert(std::string(burnt.label) == "焦肉饼");
+    assert(std::string(GetFoodVisual(I::Cheese).label) == "芝士");
+    assert(std::string(GetFoodVisual(I::Lettuce).label) == "生菜");
+    assert(std::string(GetFoodVisual(I::Tomato).label) == "番茄");
     checkIcon(burnt.iconPath);
     const ItemId rejected = held;
     assert(!ConsumeServedDish(items, held) && held == rejected && items.HasItem(held));
@@ -49,8 +52,8 @@ int main() {
         const auto plate = held;
         checkIcon(GetFoodVisual(*items.GetItem(plate)).iconPath);
         checkIcon(GetBurgerIcon(recipe.recipeId));
-        assert(FormatBurgerOrder(recipe, 42) == recipe.name + " +42");
-        assert(FormatBurgerOrder(recipe, 0) == recipe.name + " +0");
+        assert(FormatBurgerOrder(recipe, 42) == recipe.name + " +42分");
+        assert(FormatBurgerOrder(recipe, 0) == recipe.name + " +0分");
         for (const auto& part : recipe.ingredients) {
             auto id = items.CreateIngredient(part.ingredient);
             if (part.cutState == CutState::Chopped) assert(items.ChopIngredient(id).success);
@@ -59,10 +62,12 @@ int main() {
             const auto visual = GetFoodVisual(*items.GetItem(id));
             checkIcon(visual.iconPath);
             const std::string name = visual.label;
-            if (part.ingredient == I::Bun) assert(name == "Bun");
-            if (part.ingredient == I::Patty) assert(name == "Cooked Patty");
-            if (part.ingredient == I::Lettuce) assert(name == "Chopped Lettuce");
-            if (part.ingredient == I::Tomato) assert(name == "Chopped Tomato");
+            if (part.ingredient == I::Bun) {
+                assert(name == (part.heatState == HeatState::Cooked ? "烤面包胚" : "面包胚"));
+            }
+            if (part.ingredient == I::Patty) assert(name == "煎熟的肉饼");
+            if (part.ingredient == I::Lettuce) assert(name == "切好的生菜");
+            if (part.ingredient == I::Tomato) assert(name == "切好的番茄");
             if (items.GetPlateContents(plate)->ingredients.size() == 1) {
                 assert(!ConsumeServedDish(items, held) && held == plate && items.HasItem(id));
             }
@@ -97,6 +102,7 @@ int main() {
         assert(!ConsumeServedDish(items, held));
         std::cout << "PASS " << recipe.name << std::endl;
     }
-    assert(icons.size() == 13);
+    // 新增 6 个图标：cheese、toasted_bun、burnt_bun、cheese_burger、toasted_burger、toasted_deluxe
+    assert(icons.size() == 18);
     std::cout << "PASS 13 visual resources" << std::endl;
 }

@@ -1,3 +1,4 @@
+#pragma once
 /**
  * 文件名称：ActionResult.h
  * 文件功能：定义游戏中的统一操作反馈类型。
@@ -6,16 +7,12 @@
  * 为各模块之间的信息传递提供统一接口。
  */
 
-#pragma once
-
 #include "PlayerTypes.h"
 
-namespace overcooked 
-{
+namespace overcooked {
 
     // 物品、工位及游戏操作失败原因
-    enum class ActionDenialReason 
-    {
+    enum class ActionDenialReason {
         kNone = 0,          // 无错误
         kInvalidItem,       // 物品不存在
         kInvalidStation,    // 工位不存在
@@ -38,8 +35,7 @@ namespace overcooked
     };
 
     // 统一操作结果
-    struct ActionResult 
-    {
+    struct ActionResult {
         bool success = false;
 
         // 玩家侧失败原因，由 A 提供
