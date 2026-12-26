@@ -1,14 +1,16 @@
+// 验证 OC2 格式、坏档保护、关卡分数边界和外带订单的匹配规则。
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
 #include "GameSession.h"
 #include "GameSnapshot.h"
-#include "LevelFile.h"
+#include "LevelConfig.h"
 #include "OrderSystem.h"
 #include "Recipe.h"
 
 #include <cassert>
 #include <iostream>
+#include <limits>
 #include <sstream>
 
 using namespace overcooked;
@@ -55,6 +57,8 @@ static void testInvalidFiles() {
     const std::string prefix = "OC2 1 1 1 150 10 1\nExample\n";
     for (const auto& text : {std::string("OC1 1 1 150 10 1\nOld\n1 0 20 15\n"),
                              prefix + "1 0 30\n",
+                             prefix + "1 0 30 15 8\n",
+                             std::string("OC2 1 1 1 150 10 1 9\nExample\n1 0 30 15\n"),
                              prefix + "1 0 30 15\nextra",
                              prefix + "1 151 30 15\n",
                              prefix + "6 0 30 15\n",
@@ -68,6 +72,15 @@ static void testInvalidFiles() {
     std::istringstream windows("OC2 1 1 1 150 10 1\r\nExample\r\n1 0 30 15\r\n");
     assert(ReadLevel(windows, unchanged, error));
     assert(unchanged.displayName == "Example");
+
+    // 正好 16 KiB 仍可读，多一个字节必须拒绝，原有草稿继续可用。
+    std::string padded = prefix + "1 0 30 15\n";
+    padded.resize(kEditorMaxFileBytes, ' ');
+    std::istringstream exactLimit(padded);
+    assert(ReadLevel(exactLimit, unchanged, error));
+    std::istringstream tooLarge(padded + " ");
+    assert(!ReadLevel(tooLarge, unchanged, error));
+    assert(unchanged.displayName == "Example" && unchanged.schedule.size() == 1);
 
     unchanged.playerCount = 3;
     std::ostringstream untouched;
@@ -94,9 +107,25 @@ static void testPackagingRules() {
     assert(!orders->tryDeliver(valid, consume, true).completedOrder && times == 2);
 }
 
+static void testLevelLimits() {
+    auto noOven = DefaultLevels().front();
+    noOven.schedule = {{kToastedBurger, 0, 90, 50}};
+    std::string error;
+    assert(!IsValidLevel(noOven));
+    assert(!ValidateEditableLevel(noOven, error) && error.find("oven") != std::string::npos);
+
+    auto highScore = DefaultLevels().front();
+    highScore.schedule = {{kBasicBurger, 0, 90, std::numeric_limits<int>::max() - 4},
+                          {kBasicBurger, 0, 90, 0}};
+    assert(!IsValidLevel(highScore));  // 两连会多加 5 分。
+    --highScore.schedule.front().points;
+    assert(IsValidLevel(highScore));
+}
+
 int main() {
     testRoundTrip();
     testInvalidFiles();
     testPackagingRules();
+    testLevelLimits();
     std::cout << "Level editor and packaging-order tests passed.\n";
 }

@@ -13,7 +13,8 @@
 
 #include <cstdint>
 #include <memory>
-#include <vector>
+#include <optional>
+#include <string>
 
 #include "GameSession.h"
 #include "NetProtocol.h"
@@ -54,7 +55,10 @@ public:
     bool tryGetResult(RoundResult& out) const override;
 
 private:
+    void CloseClient();
     void PollNetwork();
+    void HandleInput(const net::TcpSocket::Message& message);
+    void SendStartLevel();
     void SendSnapshot();
     void SendOutcome(const CommandOutcome& outcome);
 
@@ -62,9 +66,7 @@ private:
     net::TcpSocket listener_;
     net::TcpSocket client_;
     bool hasClient_ = false;
-    bool hasStartInfo_ = false;
-    net::StartLevelInfo startInfo_;
-    PlayerCommand remoteMove_;  // 客户端最近一次发来的移动方向
+    std::optional<net::StartLevelInfo> startInfo_;  // 已开局时，新加入的客机也能拿到地图。
 };
 
 // -----------------------------------------------------------------------------
@@ -97,6 +99,9 @@ public:
     bool takePendingOutcome(CommandOutcome& out) override;
 
 private:
+    void PollNetwork();
+    void CloseConnection();
+    void ResetMovement();
     void HandleMessage(const net::TcpSocket::Message& message);
     void SendCommand(bool interact);
 
@@ -104,10 +109,8 @@ private:
     PlayerManager players_;      // 只用来给 KitchenScene 提供"当前地图"指针
     GameSnapshot snapshot_;      // 主机发来的最新快照
     bool connected_ = false;
-    bool startReceived_ = false;
-    net::StartLevelInfo startInfo_;
-    bool hasPendingOutcome_ = false;
-    CommandOutcome pendingOutcome_;
+    std::optional<MapId> pendingMap_;             // 大厅只消费一次开局通知。
+    std::optional<CommandOutcome> pendingOutcome_;  // 每帧最多展示最近一次回执。
     PlayerCommand localMove_;    // 本机这一帧的移动方向
     MoveDir lastSentMove_ = MoveDir::kNone;
 };

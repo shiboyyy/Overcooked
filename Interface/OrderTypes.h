@@ -4,9 +4,19 @@
 
 #include "Ids.h"  // A 提供 OrderId、RecipeId。
 #include "ActionResult.h"  // B 提供 ActionResult，统一操作反馈。
+#include <cstddef>
 #include <cstdint>
 
 namespace overcooked {
+
+// 第一单无额外分，后续每连加 5 分，单次奖励最多 20 分。
+constexpr std::size_t kComboBonusStep = 5;
+constexpr int kMaxComboBonus = 20;
+constexpr int DeliveryComboBonus(std::size_t precedingDeliveries) {
+    constexpr auto maxSteps = kMaxComboBonus / kComboBonusStep;
+    const auto steps = precedingDeliveries < maxSteps ? precedingDeliveries : maxSteps;
+    return static_cast<int>(steps * kComboBonusStep);
+}
 
 enum class OrderStatus { Active, Delivered, Expired };
 

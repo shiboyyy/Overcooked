@@ -1,5 +1,8 @@
 // C 的单人逻辑回归测试。与 A 的玩家、地图及 B 的工位、菜谱、物品模块一起编译。
 // 不打开游戏窗口，直接检查玩家指令、订单和结算结果。
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 #include "GameSession.h"
 #include "Recipe.h"
 #include "GameSnapshot.h"
@@ -90,8 +93,57 @@ void testRound() {
     assert(game->snapshot().items.empty());
 }
 
+void testOrderGapsAndExpiry() {
+    auto level = DefaultLevels().front();
+    level.targetScore = 15;
+    level.schedule = {{kBasicBurger, 0, 5, 15}, {kBasicBurger, 10, 5, 15}};
+    auto game = CreateGameSession();
+    assert(game->startLevel(level));
+
+    game->advance(5);
+    const auto gap = game->snapshot();
+    assert(gap.orders.size() == 1 && gap.orders.front().status == OrderStatus::Expired);
+    assert(gap.phase == RoundPhase::Running);
+    game->advance(5);
+    const auto next = game->snapshot();
+    assert(next.orders.size() == 2 && next.orders.back().status == OrderStatus::Active);
+
+    game->advance(5);
+    RoundResult result;
+    assert(game->tryGetResult(result) && !result.reachedTarget && result.finalScore == 0);
+    assert(game->snapshot().remainingSeconds == level.durationSeconds - 15);
+
+    // 一帧跨过两单的出单和截止时间，也要直接结算。
+    assert(game->restartLevel());
+    game->advance(16);
+    assert(game->tryGetResult(result));
+    assert(game->snapshot().orders.size() == 2);
+}
+
+void testInteractionSequencesBelongToPlayers() {
+    auto game = CreateGameSession();
+    auto level = DefaultLevels().front();
+    level.playerCount = 2;
+    assert(game->startLevel(level));
+
+    // 即使在出生点因距离太远被拒绝，首次交互也会有回执。重复指令才静默丢弃。
+    const auto received = [&](PlayerId player, std::uint32_t sequence) {
+        const auto action = game->submit({player, MoveDir::kNone, true, sequence}).action;
+        return action.success || action.playerReason != PlayerDenialReason::kNone ||
+               action.actionReason != ActionDenialReason::kNone;
+    };
+    assert(received(1, 100));
+    assert(!received(1, 100));
+    assert(received(2, 1));
+    assert(!received(2, 1));
+    assert(game->restartLevel());
+    assert(received(1, 1));
+}
+
 int main() {
     testDelivery();
     testRound();
+    testOrderGapsAndExpiry();
+    testInteractionSequencesBelongToPlayers();
     std::cout << "C gameplay tests passed.\n";
 }

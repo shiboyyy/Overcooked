@@ -117,15 +117,19 @@ void Kitchen::copyItem(ItemId id, GameSnapshot& state) const {
     }
 }
 
-void Kitchen::copyTo(GameSnapshot& state) const {
+void Kitchen::copyTo(GameSnapshot& state, const MapDefinition& map, double elapsed) const {
     for (const auto& player : state.players) {
         copyItem(player.heldItem, state);
     }
-    // 显示层按编号查地图坐标，不依赖哈希表的遍历次序。
-    for (const auto& entry : stations_.GetAllStations()) {
-        const auto& station = entry.second;
-        state.stations.push_back({station, stations_.GetProgress(station.id)});
-        copyItem(station.itemId, state);
+    // 沿用地图的工位顺序。用固定编号查物品，用局内秒数求餐车当前的格子。
+    state.stations.reserve(map.stations.size());
+    for (const auto& placement : map.stations) {
+        const auto* station = stations_.GetStation(placement.id);
+        if (!station) {
+            continue;
+        }
+        state.stations.push_back({*station, stations_.GetProgress(station->id), placement.CellAt(elapsed)});
+        copyItem(station->itemId, state);
     }
 }
 

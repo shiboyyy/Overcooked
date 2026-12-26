@@ -69,6 +69,18 @@ static void TestProtocol() {
           decodedRound == 11 && cmdBack.player == 2 && cmdBack.move == MoveDir::kUpLeft &&
           cmdBack.interactPressed && cmdBack.sequence == 42, "指令编码往返一致");
 
+    // 损坏的输入不能改写上次成功解析的命令，也不能触发一次交互。
+    auto invalidInput = cmdBytes;
+    invalidInput[12] = 2;  // 局号、玩家号、方向各 4 字节，下一字节是交互开关。
+    Check(!net::DecodeCommand(invalidInput.data(), invalidInput.size(), cmdBack, decodedRound) &&
+          cmdBack.sequence == 42 && decodedRound == 11, "非法交互开关被拒绝且保留原值");
+    invalidInput = cmdBytes;
+    invalidInput[11] = 99;
+    Check(!net::DecodeCommand(invalidInput.data(), invalidInput.size(), cmdBack, decodedRound),
+          "未知方向被拒绝");
+    Check(!net::DecodeCommand(nullptr, cmdBytes.size(), cmdBack, decodedRound),
+          "空指令缓冲区被拒绝");
+
     // 操作结果
     CommandOutcome outcome = CommandOutcome::denied(ActionDenialReason::kBurnt);
     outcome.completedOrder = true;
@@ -134,6 +146,17 @@ static void TestLoopback() {
     }
     Check(started && mapId == level.mapId, "客户端收到开局消息，地图编号正确");
 
+    // 客户端还没发送移动时，空指令也应归到 2 号，不能清掉房主的输入。
+    const auto initialHost = host.snapshot().players.front().position;
+    PlayerCommand hostMove;
+    hostMove.player = 1;
+    hostMove.move = MoveDir::kRight;
+    host.setMovement(hostMove);
+    Pump(host, client, 4, 0.05);
+    Check(host.snapshot().players.front().position.x > initialHost.x,
+          "客机还未移动时，房主仍能控制 1 号玩家");
+    host.setMovement(PlayerCommand{1});
+
     // 客户端操作 2 号玩家往右走
     const float x0 = host.snapshot().players[1].position.x;
     PlayerCommand move;
@@ -151,13 +174,18 @@ static void TestLoopback() {
     Check(cs.players.size() == 2 && cs.players[1].position.x == hs.players[1].position.x,
           "客户端看到的 2 号玩家位置与主机一致");
 
+    // 移动和交互走不同入口。提交一条没有按交互键的命令不应产生回执。
+    CommandOutcome outcome;
+    client.submit(move);
+    Pump(host, client, 8);
+    Check(!client.takePendingOutcome(outcome), "普通移动不会误触发交互");
+
     // 客户端交互：结果由主机回传
     PlayerCommand inter;
     inter.player = 2;
     inter.interactPressed = true;
     inter.sequence = 7;
     client.submit(inter);
-    CommandOutcome outcome;
     bool gotOutcome = false;
     for (int i = 0; i < 60 && !gotOutcome; ++i) {
         host.advance(0.016);
@@ -165,8 +193,9 @@ static void TestLoopback() {
         if (client.takePendingOutcome(outcome)) gotOutcome = true;
     }
     Check(gotOutcome, "客户端收到主机回传的操作结果");
+    Check(!client.takePendingOutcome(outcome), "同一回执只能读取一次");
 
-    // 正式 UI 由房主操作暂停，同时清除客机此前的持续移动。
+    // 房主暂停后，客机此前的持续移动也应清除。
     host.pause();
     const auto frozen = host.snapshot();
     Pump(host, client, 16, 0.05);
@@ -208,11 +237,23 @@ static void TestLoopback() {
     Check(!client.takePendingOutcome(outcome), "重开前一局的交互被丢弃");
     Check(client.snapshot().roundId == host.snapshot().roundId, "主机和客机使用同一新局号");
 
+    // 客机在结算后才读取上一条交互回执。最后一次操作仍然属于本局。
+    inter.sequence = 100;
+    client.submit(inter);
+    Pump(host, client, 8);
+    host.advance(level.durationSeconds);
+    Pump(host, client, 8);
+    Check(client.snapshot().phase == RoundPhase::Finished &&
+          client.takePendingOutcome(outcome) && !client.takePendingOutcome(outcome),
+          "本局的最后一条回执到结算时仍能读一次");
+
     // 客户端退出：主机断开
     client.leaveLevel();
     for (int i = 0; i < 60 && host.HasClient(); ++i) host.advance(0.016);
     Check(!host.HasClient(), "客户端退出后主机断开连接");
     Check(!client.IsConnected(), "客户端标记为已断开");
+    Check(!client.PollStartLevel(mapId) && client.snapshot().phase == RoundPhase::Idle,
+          "退出后清空本局快照和开局通知");
 }
 #endif
 

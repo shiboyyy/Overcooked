@@ -1,13 +1,14 @@
-#include "LevelEditorScene.h"
+// 编辑器界面持有草稿。校验和读写统一走 LevelConfig。
+#include "GameUi.h"
 
-#include "LevelFile.h"
+#include "LevelConfig.h"
 #include "MapDefinition.h"
 #include "Recipe.h"
 #include "cocos2d.h"
 #include "ui/UITextField.h"
 
 #include <algorithm>
-#include <cstdio>
+#include <iterator>
 #include <sstream>
 #include <utility>
 
@@ -21,12 +22,30 @@ constexpr const char* kFont = "Microsoft YaHei";
 constexpr const char* kFont = "Arial";
 #endif
 
+// 切换地图和菜谱共用首尾循环规则。当前值缺失时，向前选最后一个，向后选第一个。
+template <typename Iterator>
+Iterator CycleChoice(Iterator begin, Iterator end, Iterator current, int direction) {
+    if (begin == end) {
+        return end;
+    }
+    if (direction < 0) {
+        return std::prev(current == begin ? end : current);
+    }
+    if (current == end) {
+        return begin;
+    }
+    const auto next = std::next(current);
+    return next == end ? begin : next;
+}
+
 class LevelEditorScene final : public Scene {
 public:
     CREATE_FUNC(LevelEditorScene);
 
     bool init() override {
-        if (!Scene::init()) return false;
+        if (!Scene::init()) {
+            return false;
+        }
         auto* background = LayerColor::create(Color4B(19, 29, 43, 255));
         addChild(background, -1);
 
@@ -36,10 +55,38 @@ public:
         label("Level editor", center, top - 50, 38);
         label("Choose a built-in map, then adjust the schedule. Play test uses the current draft.",
               center, top - 95, 16);
+        buildLevelControls(top);
+        buildOrderControls(top, center);
+
+        status_ = label("", center, 141, 16);
+        status_->setTextColor(Color4B(254, 205, 132, 255));
+
+        button("Back", 130, 68, [this] { if (goBack) goBack(); });
+        button("Load", 323, 68, [this] { load(); });
+        button("Save", 502, 68, [this] { save(); });
+        button("Play test", 744, 68, [this] { preview(); });
+        return true;
+    }
+
+    void setDraft(const LevelConfig& level) {
+        draft_ = level;
+        if (draft_.schedule.empty()) {
+            draft_.schedule.emplace_back(kBasicBurger, 0, 60, 15);
+        }
+        selected_ = 0;
+        name_->setString(draft_.displayName);
+        refresh();
+    }
+
+    std::function<bool(const LevelConfig&)> play;
+    std::function<void()> goBack;
+
+private:
+    void buildLevelControls(float top) {
         label("Name", 140, top - 150, 19);
         name_ = ui::TextField::create("Level name", kFont, 20);
         name_->setMaxLengthEnabled(true);
-        name_->setMaxLength(64);
+        name_->setMaxLength(static_cast<int>(kEditorMaxNameBytes));
         name_->setPosition(Vec2(349, top - 150));
         addChild(name_);
 
@@ -48,13 +95,18 @@ public:
         button("Next map", 815, top - 150, [this] { cycleMap(1); });
 
         duration_ = stepper(158, top - 219, [this](int dir) {
-            draft_.durationSeconds = std::max(5.0, std::min(3600.0, draft_.durationSeconds + dir * 5.0));
+            draft_.durationSeconds = std::clamp(draft_.durationSeconds + dir * 5.0,
+                                                kEditorMinSeconds, kEditorMaxSeconds);
         });
         target_ = stepper(476, top - 219, [this](int dir) {
-            draft_.targetScore = std::max(0, std::min(9999, draft_.targetScore + dir * 5));
+            draft_.targetScore = std::clamp(draft_.targetScore + dir * 5, 0, 9999);
         });
-        players_ = stepper(797, top - 219, [this](int) { draft_.playerCount = 3 - draft_.playerCount; });
+        players_ = stepper(797, top - 219, [this](int) {
+            draft_.playerCount = draft_.playerCount == 1 ? 2 : 1;
+        });
+    }
 
+    void buildOrderControls(float top, float center) {
         orderNumber_ = label("", center, top - 290, 20);
         button("Prev order", 179, top - 290, [this] {
             if (selected_ > 0) --selected_;
@@ -67,13 +119,13 @@ public:
 
         recipe_ = stepper(171, top - 347, [this](int dir) { cycleRecipe(dir); });
         spawn_ = stepper(392, top - 347, [this](int dir) {
-            current().spawnAtSeconds = std::max(0.0, std::min(3599.0, current().spawnAtSeconds + dir * 5.0));
+            current().spawnAtSeconds = std::clamp(current().spawnAtSeconds + dir * 5.0, 0.0, kEditorMaxSeconds - 1);
         }, 83);
         lifetime_ = stepper(612, top - 347, [this](int dir) {
-            current().lifetimeSeconds = std::max(1.0, std::min(3600.0, current().lifetimeSeconds + dir * 5.0));
+            current().lifetimeSeconds = std::clamp(current().lifetimeSeconds + dir * 5.0, 1.0, kEditorMaxSeconds);
         }, 83);
         points_ = stepper(819, top - 347, [this](int dir) {
-            current().points = std::max(0, std::min(9999, current().points + dir * 5));
+            current().points = std::clamp(current().points + dir * 5, 0, 9999);
         }, 76);
 
         button("Add after", 352, top - 410, [this] {
@@ -95,27 +147,8 @@ public:
             selected_ = std::min(selected_, draft_.schedule.size() - 1);
             refresh();
         });
-        status_ = label("", center, 141, 16);
-        status_->setTextColor(Color4B(254, 205, 132, 255));
-
-        button("Back", 130, 68, [this] { if (goBack) goBack(); });
-        button("Load", 323, 68, [this] { load(); });
-        button("Save", 502, 68, [this] { save(); });
-        button("Play test", 744, 68, [this] { preview(); });
-        return true;
     }
 
-    void setDraft(const LevelConfig& level) {
-        draft_ = level;
-        selected_ = 0;
-        name_->setString(draft_.displayName);
-        refresh();
-    }
-
-    std::function<bool(const LevelConfig&)> play;
-    std::function<void()> goBack;
-
-private:
     Label* label(const std::string& text, float x, float y, float size) {
         auto* node = Label::createWithSystemFont(text, kFont, size);
         node->setPosition(x, y);
@@ -140,25 +173,25 @@ private:
 
     OrderSpawn& current() { return draft_.schedule[selected_]; }
 
-    void cycleMap(int dir) {
+    void cycleMap(int direction) {
         const auto maps = ListMapIds();
-        auto currentMap = std::find(maps.begin(), maps.end(), draft_.mapId);
-        const auto size = static_cast<int>(maps.size());
-        if (size == 0) return;
-        const int index = static_cast<int>(currentMap - maps.begin());
-        draft_.mapId = maps[(index + dir + size) % size];
-        refresh();
+        const auto currentMap = std::find(maps.begin(), maps.end(), draft_.mapId);
+        const auto next = CycleChoice(maps.begin(), maps.end(), currentMap, direction);
+        if (next != maps.end()) {
+            draft_.mapId = *next;
+            refresh();
+        }
     }
 
-    void cycleRecipe(int dir) {
+    void cycleRecipe(int direction) {
         const auto& recipes = GetAllRecipes();
-        auto recipe = std::find_if(recipes.begin(), recipes.end(), [this](const RecipeDef& value) {
+        const auto recipe = std::find_if(recipes.begin(), recipes.end(), [this](const RecipeDef& value) {
             return value.recipeId == current().recipeId;
         });
-        const auto size = static_cast<int>(recipes.size());
-        if (size == 0) return;
-        const int index = static_cast<int>(recipe - recipes.begin());
-        current().recipeId = recipes[(index + dir + size) % size].recipeId;
+        const auto next = CycleChoice(recipes.begin(), recipes.end(), recipe, direction);
+        if (next != recipes.end()) {
+            current().recipeId = next->recipeId;
+        }
     }
 
     std::string timeText(double value) {

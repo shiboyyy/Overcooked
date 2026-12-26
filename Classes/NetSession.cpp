@@ -4,8 +4,8 @@
 
 #include "NetSession.h"
 
-#include <algorithm>
-#include <cstdio>
+#include <utility>
+#include <vector>
 
 #include "GameSnapshot.h"
 #include "LevelConfig.h"
@@ -37,40 +37,29 @@ void NetHostSession::DisconnectClient() {
         client_.Send(static_cast<std::uint8_t>(net::MessageType::kBye), {});
         client_.Flush();
     }
+    CloseClient();
+}
+
+void NetHostSession::CloseClient() {
     client_.Close();
     hasClient_ = false;
-    remoteMove_ = PlayerCommand();
-    remoteMove_.player = 2;
-    inner_->setMovement(remoteMove_);
+    // 对局已经为每位玩家保存方向。断线时只清掉客机那一格。
+    inner_->setMovement(PlayerCommand{2});
 }
 
 void NetHostSession::PollNetwork() {
-    // 1. 还没有客户端时，看看有没有人连进来
-    if (!hasClient_ && listener_.IsOpen()) {
-        if (listener_.Accept(client_)) {
-            hasClient_ = true;
-            remoteMove_ = PlayerCommand();
-            // 如果主机已经在某一局里了（例如客户端中途加入），把开局信息补发一次
-            if (hasStartInfo_) {
-                client_.Send(static_cast<std::uint8_t>(net::MessageType::kStartLevel),
-                             net::EncodeStartLevel(startInfo_));
-            }
-            SendSnapshot();
-        }
-    }
     if (!hasClient_) {
-        return;
+        if (!listener_.IsOpen() || !listener_.Accept(client_)) {
+            return;
+        }
+        hasClient_ = true;
+        SendStartLevel();
     }
 
-    // 2. 读客户端发来的消息
     std::vector<net::TcpSocket::Message> inbox;
     if (!client_.Poll(inbox)) {
         // 客户端断开了：主机继续自己玩（2 号玩家停在原地）
-        client_.Close();
-        hasClient_ = false;
-        remoteMove_ = PlayerCommand();
-        remoteMove_.player = 2;
-        inner_->setMovement(remoteMove_);
+        CloseClient();
         return;
     }
     for (const auto& message : inbox) {
@@ -83,24 +72,9 @@ void NetHostSession::PollNetwork() {
                     return;
                 }
                 break;
-            case net::MessageType::kInput: {
-                PlayerCommand command;
-                RoundId roundId = kNoRound;
-                if (!net::DecodeCommand(message.payload.data(), message.payload.size(), command, roundId)) {
-                    break;
-                }
-                const auto state = inner_->snapshot();
-                if (state.phase != RoundPhase::Running || state.roundId != roundId) break;
-                command.player = 2;  // 客户端永远操作 2 号玩家
-                remoteMove_ = command;
-                remoteMove_.interactPressed = false;
-                if (command.interactPressed) {
-                    // 和主机自己的操作走同一个入口 submit，规则完全一致
-                    const CommandOutcome outcome = inner_->submit(command);
-                    SendOutcome(outcome);
-                }
+            case net::MessageType::kInput:
+                HandleInput(message);
                 break;
-            }
             case net::MessageType::kPauseRequest:
                 pause();
                 break;
@@ -116,6 +90,32 @@ void NetHostSession::PollNetwork() {
             default:
                 break;
         }
+    }
+}
+
+void NetHostSession::HandleInput(const net::TcpSocket::Message& message) {
+    PlayerCommand command;
+    RoundId roundId = kNoRound;
+    if (!net::DecodeCommand(message.payload.data(), message.payload.size(), command, roundId)) {
+        return;
+    }
+    const auto state = inner_->snapshot();
+    if (state.phase != RoundPhase::Running || state.roundId != roundId) {
+        return;
+    }
+
+    // 移动持续到方向改变。交互只在收到按键的这一次触发。
+    command.player = 2;
+    inner_->setMovement(command);
+    if (command.interactPressed) {
+        SendOutcome(inner_->submit(command));
+    }
+}
+
+void NetHostSession::SendStartLevel() {
+    if (hasClient_ && startInfo_) {
+        client_.Send(static_cast<std::uint8_t>(net::MessageType::kStartLevel),
+                     net::EncodeStartLevel(*startInfo_));
     }
 }
 
@@ -140,30 +140,16 @@ bool NetHostSession::startLevel(const LevelConfig& level) {
     if (!inner_->startLevel(config)) {
         return false;
     }
-    startInfo_.levelId = config.levelId;
-    startInfo_.mapId = config.mapId;
-    startInfo_.playerCount = 2;
-    hasStartInfo_ = true;
-    remoteMove_ = PlayerCommand();
-
-    if (hasClient_) {
-        client_.Send(static_cast<std::uint8_t>(net::MessageType::kStartLevel),
-                     net::EncodeStartLevel(startInfo_));
-    }
+    startInfo_ = net::StartLevelInfo{config.levelId, config.mapId, config.playerCount};
+    SendStartLevel();
     SendSnapshot();
     return true;
 }
 
 void NetHostSession::advance(double deltaSeconds) {
     PollNetwork();
-    if (hasClient_) {
-        // 客户端的方向是"持续输入"：没发新方向就一直保持上次的
-        inner_->setMovement(remoteMove_);
-    }
     inner_->advance(deltaSeconds);
-    if (hasClient_) {
-        SendSnapshot();
-    }
+    SendSnapshot();
 }
 
 void NetHostSession::setMovement(const PlayerCommand& command) {
@@ -179,7 +165,6 @@ CommandOutcome NetHostSession::submit(const PlayerCommand& command) {
 }
 
 void NetHostSession::pause() {
-    remoteMove_ = PlayerCommand();
     inner_->pause();
     SendSnapshot();
 }
@@ -192,7 +177,6 @@ void NetHostSession::resume() {
 bool NetHostSession::restartLevel() {
     const bool ok = inner_->restartLevel();
     if (ok) {
-        remoteMove_ = PlayerCommand();
         SendSnapshot();
     }
     return ok;
@@ -200,15 +184,9 @@ bool NetHostSession::restartLevel() {
 
 void NetHostSession::leaveLevel() {
     inner_->leaveLevel();
-    hasStartInfo_ = false;
-    if (hasClient_) {
-        client_.Send(static_cast<std::uint8_t>(net::MessageType::kBye), {});
-        client_.Flush();
-    }
-    // 不断开监听：主机可以回选关界面再开一局
-    client_.Close();
-    hasClient_ = false;
-    remoteMove_ = PlayerCommand();
+    startInfo_.reset();
+    // 留着监听端口，房主返回大厅后仍能接收新连接。
+    DisconnectClient();
 }
 
 GameSnapshot NetHostSession::snapshot() const {
@@ -229,11 +207,12 @@ NetClientSession::~NetClientSession() {
 }
 
 bool NetClientSession::Connect(const std::string& ip, unsigned short port, int timeoutMs) {
+    // 重用同一个客户端时，清掉上一台主机的地图通知、输入与交互回执。
+    leaveLevel();
     if (!socket_.Connect(ip, port, timeoutMs)) {
         return false;
     }
     connected_ = true;
-    startReceived_ = false;
     // 报到：带上协议版本，版本不一致主机可以拒绝
     std::vector<std::uint8_t> hello;
     hello.push_back(static_cast<std::uint8_t>((net::kProtocolVersion >> 8) & 0xFF));
@@ -247,11 +226,9 @@ void NetClientSession::HandleMessage(const net::TcpSocket::Message& message) {
         case net::MessageType::kStartLevel: {
             net::StartLevelInfo info;
             if (net::DecodeStartLevel(message.payload.data(), message.payload.size(), info)) {
-                startInfo_ = info;
-                startReceived_ = true;
-                if (const auto* map = GetMapDefinition(info.mapId)) {
-                    // 让 KitchenScene::createForSession 能通过 playerManager().GetMap() 拿到地图
-                    players_.ResetPlayers(map, info.playerCount);
+                const auto* map = GetMapDefinition(info.mapId);
+                if (map && info.playerCount == 2 && players_.ResetPlayers(map, info.playerCount)) {
+                    pendingMap_ = info.mapId;
                 }
             }
             break;
@@ -259,10 +236,13 @@ void NetClientSession::HandleMessage(const net::TcpSocket::Message& message) {
         case net::MessageType::kSnapshot: {
             GameSnapshot state;
             if (net::DecodeSnapshot(message.payload.data(), message.payload.size(), state)) {
-                if (state.phase != RoundPhase::Running || state.roundId != snapshot_.roundId) {
-                    localMove_ = PlayerCommand();
-                    lastSentMove_ = MoveDir::kNone;
-                    hasPendingOutcome_ = false;
+                const bool newRound = state.roundId != snapshot_.roundId;
+                if (newRound || state.phase != RoundPhase::Running) {
+                    ResetMovement();
+                }
+                // 结算快照可能紧跟最后一次交互回执。只有换局才丢弃旧回执。
+                if (newRound) {
+                    pendingOutcome_.reset();
                 }
                 snapshot_ = std::move(state);
             }
@@ -272,45 +252,55 @@ void NetClientSession::HandleMessage(const net::TcpSocket::Message& message) {
             CommandOutcome outcome;
             if (net::DecodeOutcome(message.payload.data(), message.payload.size(), outcome)) {
                 pendingOutcome_ = outcome;
-                hasPendingOutcome_ = true;
             }
             break;
         }
         case net::MessageType::kBye:
-            connected_ = false;
-            snapshot_.phase = RoundPhase::Idle;
+            CloseConnection();
             break;
         default:
             break;
     }
 }
 
-bool NetClientSession::PollStartLevel(MapId& mapId) {
+void NetClientSession::ResetMovement() {
+    localMove_ = PlayerCommand{2};
+    lastSentMove_ = MoveDir::kNone;
+}
+
+// 等待开局和正式游戏共用一个收包入口。离线后不再处理这一批里的剩余消息。
+void NetClientSession::PollNetwork() {
     if (!connected_) {
-        return false;
+        return;
     }
     std::vector<net::TcpSocket::Message> inbox;
     if (!socket_.Poll(inbox)) {
-        connected_ = false;
-        return false;
+        CloseConnection();
+        return;
     }
     for (const auto& message : inbox) {
         HandleMessage(message);
+        if (!connected_) {
+            return;
+        }
     }
-    if (!startReceived_) {
+}
+
+bool NetClientSession::PollStartLevel(MapId& mapId) {
+    PollNetwork();
+    if (!pendingMap_) {
         return false;
     }
-    startReceived_ = false;
-    mapId = startInfo_.mapId;
+    mapId = *pendingMap_;
+    pendingMap_.reset();
     return true;
 }
 
 void NetClientSession::SendCommand(bool interact) {
-    PlayerCommand command;
-    command.player = 2;  // 客户端固定是 2 号玩家
-    command.move = localMove_.move;
+    auto command = localMove_;
+    command.player = 2;
     command.interactPressed = interact;
-    command.sequence = localMove_.sequence;
+    lastSentMove_ = command.move;
     socket_.Send(static_cast<std::uint8_t>(net::MessageType::kInput), net::EncodeCommand(command, snapshot_.roundId));
 }
 
@@ -319,30 +309,16 @@ bool NetClientSession::startLevel(const LevelConfig& /*level*/) {
     return false;
 }
 
-void NetClientSession::advance(double deltaSeconds) {
-    (void)deltaSeconds;  // 客户端没有自己的时钟：时间来自主机的快照
-    if (!connected_) {
-        return;
-    }
-    // 移动方向变了才发，避免每帧都发重复的数据
-    if (snapshot_.phase == RoundPhase::Running && localMove_.move != lastSentMove_) {
-        lastSentMove_ = localMove_.move;
+void NetClientSession::advance(double /*deltaSeconds*/) {
+    // 客户端时钟来自快照，只在方向改变时额外发送移动指令。
+    if (connected_ && snapshot_.phase == RoundPhase::Running && localMove_.move != lastSentMove_) {
         SendCommand(false);
     }
-    std::vector<net::TcpSocket::Message> inbox;
-    if (!socket_.Poll(inbox)) {
-        connected_ = false;
-        snapshot_.phase = RoundPhase::Idle;
-        return;
-    }
-    for (const auto& message : inbox) {
-        HandleMessage(message);
-    }
+    PollNetwork();
 }
 
 void NetClientSession::setMovement(const PlayerCommand& command) {
     localMove_ = command;
-    localMove_.player = 2;
 }
 
 const PlayerManager& NetClientSession::playerManager() const {
@@ -353,8 +329,10 @@ CommandOutcome NetClientSession::submit(const PlayerCommand& command) {
     if (!connected_ || snapshot_.phase != RoundPhase::Running) {
         return CommandOutcome::denied(ActionDenialReason::kGameNotRunning);
     }
-    localMove_.sequence = command.sequence;
-    SendCommand(true);
+    if (command.interactPressed) {
+        localMove_.sequence = command.sequence;
+        SendCommand(true);
+    }
     // 先当作"没出提示"的成功；主机真正的结果随后通过 kOutcome 消息回来
     return CommandOutcome::success();
 }
@@ -384,11 +362,16 @@ void NetClientSession::leaveLevel() {
         socket_.Send(static_cast<std::uint8_t>(net::MessageType::kLeave), {});
         socket_.Flush();
     }
+    CloseConnection();
+}
+
+void NetClientSession::CloseConnection() {
     socket_.Close();
     connected_ = false;
-    snapshot_ = GameSnapshot();
-    hasPendingOutcome_ = false;
-    lastSentMove_ = MoveDir::kNone;
+    snapshot_ = {};
+    pendingMap_.reset();
+    pendingOutcome_.reset();
+    ResetMovement();
 }
 
 GameSnapshot NetClientSession::snapshot() const {
@@ -408,11 +391,11 @@ bool NetClientSession::tryGetResult(RoundResult& out) const {
 }
 
 bool NetClientSession::takePendingOutcome(CommandOutcome& out) {
-    if (!hasPendingOutcome_) {
+    if (!pendingOutcome_) {
         return false;
     }
-    hasPendingOutcome_ = false;
-    out = pendingOutcome_;
+    out = *pendingOutcome_;
+    pendingOutcome_.reset();
     return true;
 }
 

@@ -37,5 +37,5 @@ run_one food_delivery  tests/FoodDeliveryTest.cpp $CORE
 run_one recovery       tests/CookingRecoveryTest.cpp $CORE
 run_one duo            tests/DuoSessionTest.cpp $CORE
 run_one enhancement    tests/EnhancementTest.cpp $CORE
-run_one level_editor  tests/LevelEditorTest.cpp $CORE Classes/Required/LevelFile.cpp
+run_one level_editor  tests/LevelEditorTest.cpp $CORE
 run_one net            tests/NetTest.cpp $CORE Classes/NetProtocol.cpp Classes/NetSocket.cpp Classes/NetSession.cpp -lws2_32

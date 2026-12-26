@@ -3,6 +3,7 @@
 #include "ItemTypes.h"
 #include "LevelConfig.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace overcooked {
@@ -32,6 +33,14 @@ public:
 
     const std::vector<OrderInfo>& orders() const override {
         return orders_;
+    }
+
+    bool allOrdersFinished() const override {
+        // 订单栏可能暂时为空。还没到出单时刻的订单也要等。
+        return orders_.size() == schedule_.size() &&
+               std::none_of(orders_.begin(), orders_.end(), [](const OrderInfo& order) {
+                   return order.status == OrderStatus::Active;
+               });
     }
 
     CommandOutcome tryDeliver(const DishInfo& dish,
@@ -94,24 +103,24 @@ private:
         return result;
     }
 
-    // 计划按生成时间排好序，orders_ 只保存已经到点的那一段。
+    // 已经出过的订单始终保留原编号。长帧跨过多次出单时，按计划补齐新单。
     void updateOrders() {
-        for (std::size_t i = 0; i < schedule_.size(); ++i) {
-            const auto& spawn = schedule_[i];
+        while (orders_.size() < schedule_.size()) {
+            const auto& spawn = schedule_[orders_.size()];
             if (spawn.spawnAtSeconds > elapsed_) {
                 break;
             }
-            // 完成或过期的订单保留在原位，所以数组长度就是下一张新单的下标。
-            if (i == orders_.size()) {
-                OrderInfo order;
-                order.orderId = static_cast<OrderId>(i + 1);
-                order.creationSequence = static_cast<std::uint32_t>(i + 1);
-                order.recipeId = spawn.recipeId;
-                order.points = spawn.points;
-                order.requiresPackaging = spawn.requiresPackaging;
-                orders_.push_back(order);
-            }
-            orders_[i].updateRemaining(spawn.deadline() - elapsed_);
+            auto& order = orders_.emplace_back();
+            order.orderId = static_cast<OrderId>(orders_.size());
+            order.creationSequence = static_cast<std::uint32_t>(order.orderId);
+            order.recipeId = spawn.recipeId;
+            order.points = spawn.points;
+            order.requiresPackaging = spawn.requiresPackaging;
+        }
+
+        // 即便一张订单刚补出来就已过期，也照原定截止时间计算。
+        for (std::size_t i = 0; i < orders_.size(); ++i) {
+            orders_[i].updateRemaining(schedule_[i].deadline() - elapsed_);
         }
     }
 
@@ -124,7 +133,7 @@ private:
 }  // namespace
 
 std::unique_ptr<OrderSystem> CreateOrderSystem() {
-    return std::unique_ptr<OrderSystem>(new ScheduledOrders());
+    return std::make_unique<ScheduledOrders>();
 }
 
 }  // namespace overcooked

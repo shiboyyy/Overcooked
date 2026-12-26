@@ -7,11 +7,11 @@
 #include "GameSession.h"
 #include "GameSnapshot.h"
 #include "KitchenScene.h"
-#include "LevelEditorScene.h"
 #include "NetSession.h"
 #include "Recipe.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <iomanip>
 #include <sstream>
@@ -107,8 +107,7 @@ std::string Feedback(const CommandOutcome& outcome) {
     return {};
 }
 
-std::string ItemText(const GameSnapshot& state, ItemId id) {
-    const auto* item = state.findItem(id);
+std::string ItemText(const GameSnapshot& state, const ItemState* item) {
     if (!item) {
         return "empty";
     }
@@ -117,7 +116,7 @@ std::string ItemText(const GameSnapshot& state, ItemId id) {
     }
     // 玩家拿着的是盘子。按盘号找到内容，再把食材编号翻译成人能读懂的名称。
     for (const auto& plate : state.plates) {
-        if (plate.plateId != id) {
+        if (plate.plateId != item->id) {
             continue;
         }
         if (plate.contents.ingredients.empty()) {
@@ -154,6 +153,41 @@ void AddFoodIcon(Node& parent, const char* path, float size, float x, float y) {
     }
 }
 
+// 图标、图标路径和文字始终属于同一个玩家。节点的生命周期由场景树管理。
+struct HandDisplay {
+    Node* icon = nullptr;
+    Label* label = nullptr;
+    std::string iconPath;
+
+    void attach(Node& parent, float left, float y) {
+        icon = Node::create();
+        icon->setPosition(left + 24, y);
+        parent.addChild(icon);
+        label = AddText(parent, "", 13, left + 38, y, true);
+        label->setWidth(190.0f);
+        label->setOverflow(Label::Overflow::CLAMP);
+        label->setHorizontalAlignment(TextHAlignment::LEFT);
+    }
+
+    void refresh(const GameSnapshot& state, std::size_t index) {
+        const bool visible = index < state.players.size();
+        label->setVisible(visible);
+        icon->setVisible(visible);
+        if (!visible) {
+            return;
+        }
+        const auto& player = state.players[index];
+        const auto* item = state.findItem(player.heldItem);
+        const char* path = item ? GetFoodVisual(*item).iconPath : "";
+        if (iconPath != path) {
+            iconPath = path;
+            icon->removeAllChildren();
+            AddFoodIcon(*icon, path, 22, 0, 0);
+        }
+        SetText(*label, "P" + std::to_string(player.player) + "  " + ItemText(state, item));
+    }
+};
+
 // 节点由场景树持有，HUD 统一管理文字、反馈的寿命和弹窗。
 struct Hud {
     Node* root = nullptr;
@@ -163,45 +197,46 @@ struct Hud {
     Label* stats = nullptr;
     Label* combo = nullptr;
     Node* orderList = nullptr;
-    Node* handIcons[2] = {nullptr, nullptr};
-    Label* handLabels[2] = {nullptr, nullptr};
-    std::string handIconPath[2];
-    std::vector<OrderId> visibleOrderIds;
-    std::vector<Label*> orderTimers;
-    bool orderListInitialized = false;
+    std::array<HandDisplay, 2> hands;
+    struct OrderRow {
+        OrderId id;
+        Label* timer;
+    };
+    std::vector<OrderRow> rows;
     Label* feedback = nullptr;
     RecipeLookup lookup;
     float feedbackTime = 0.0f;
 
-    // 订单列表变化时才重新排版，每帧只刷新剩余秒数。
+    // 订单编号在本局内唯一。平时沿用原有行，只更新倒计时。
     void refreshOrders(const GameSnapshot& state) {
-        std::vector<OrderId> activeIds;
-        for (const auto& order : state.orders) {
-            if (order.status == OrderStatus::Active) {
-                activeIds.push_back(order.orderId);
-            }
-        }
-        if (!orderListInitialized || activeIds != visibleOrderIds) {
-            orderListInitialized = true;
-            visibleOrderIds = std::move(activeIds);
-            orderList->removeAllChildren();
-            orderTimers.clear();
-            float y = 0.0f;
-            for (const auto& order : state.orders) {
-                if (order.status == OrderStatus::Active) {
-                    orderTimers.push_back(addOrder(order, y));
-                    y -= 78.0f;
-                }
-            }
-            if (orderTimers.empty()) {
-                AddText(*orderList, "No active orders", 14, 0, 0, true);
-            }
-        }
         std::size_t index = 0;
         for (const auto& order : state.orders) {
-            if (order.status == OrderStatus::Active) {
-                SetText(*orderTimers[index++], Seconds(order.remainingSeconds));
+            if (order.status != OrderStatus::Active) {
+                continue;
             }
+            if (index == rows.size() || rows[index].id != order.orderId) {
+                rebuildOrders(state);
+                return;
+            }
+            SetText(*rows[index].timer, Seconds(order.remainingSeconds));
+            ++index;
+        }
+        if (index != rows.size() || orderList->getChildrenCount() == 0) {
+            rebuildOrders(state);
+        }
+    }
+
+    void rebuildOrders(const GameSnapshot& state) {
+        rows.clear();
+        orderList->removeAllChildren();
+        for (const auto& order : state.orders) {
+            if (order.status == OrderStatus::Active) {
+                const float y = -78.0f * static_cast<float>(rows.size());
+                rows.push_back({order.orderId, addOrder(order, y)});
+            }
+        }
+        if (rows.empty()) {
+            AddText(*orderList, "No active orders", 14, 0, 0, true);
         }
     }
 
@@ -211,7 +246,7 @@ struct Hud {
             : "Recipe " + std::to_string(order.recipeId) + " +" + std::to_string(order.points);
         AddFoodIcon(*orderList, GetBurgerIcon(order.recipeId), 32, 16, y - 4);
         AddText(*orderList, title, 16, 36, y, true);
-        auto* timer = AddText(*orderList, "", 14, 207, y);
+        auto* timer = AddText(*orderList, Seconds(order.remainingSeconds), 14, 207, y);
         timer->setAnchorPoint(Vec2(1, 0.5f));
 
         // 两列列出加工要求，为四种原料的豪华汉堡保留两行。
@@ -226,25 +261,6 @@ struct Hud {
             }
         }
         return timer;
-    }
-
-    void refreshHand(const GameSnapshot& state, int index, ItemId id, bool visible) {
-        if (!handLabels[index] || !handIcons[index]) {
-            return;
-        }
-        handLabels[index]->setVisible(visible);
-        handIcons[index]->setVisible(visible);
-        if (!visible) {
-            return;
-        }
-        const auto* item = state.findItem(id);
-        const char* path = item ? GetFoodVisual(*item).iconPath : "";
-        if (handIconPath[index] != path) {
-            handIconPath[index] = path;
-            handIcons[index]->removeAllChildren();
-            AddFoodIcon(*handIcons[index], path, 22, 0, 0);
-        }
-        SetText(*handLabels[index], "P" + std::to_string(index + 1) + "  " + ItemText(state, id));
     }
 
     void message(const std::string& text, bool success = true) {
@@ -410,15 +426,8 @@ public:
         root->addChild(hud_.orderList);
 
         // 右侧栏下方：两名玩家的手持（1 号、2 号各一行）
-        for (int i = 0; i < 2; ++i) {
-            const float y = 196.0f - i * 26.0f;
-            hud_.handIcons[i] = Node::create();
-            hud_.handIcons[i]->setPosition(left + 24, y);
-            root->addChild(hud_.handIcons[i]);
-            hud_.handLabels[i] = AddText(*root, "", 13, left + 38, y, true);
-            hud_.handLabels[i]->setWidth(190.0f);
-            hud_.handLabels[i]->setOverflow(Label::Overflow::CLAMP);
-            hud_.handLabels[i]->setHorizontalAlignment(TextHAlignment::LEFT);
+        for (std::size_t i = 0; i < hud_.hands.size(); ++i) {
+            hud_.hands[i].attach(*root, left, 196.0f - static_cast<float>(i) * 26.0f);
         }
         hud_.feedback = AddText(*root, "", 13, left + 16, 144, true);
         hud_.feedback->setWidth(206.0f);
@@ -444,7 +453,7 @@ public:
         }
         SetText(*hud_.stats, Seconds(state.remainingSeconds) + "   " +
                 std::to_string(state.score) + " / " + std::to_string(state.targetScore));
-        // 和 develop 一致，最后十秒用红色提醒。
+        // 最后十秒用红色提醒。
         hud_.stats->setColor(state.remainingSeconds <= 10.0 ? Color3B(255, 110, 110)
                                                             : Color3B(255, 255, 255));
         if (state.comboCount >= 2) {
@@ -452,11 +461,8 @@ public:
         } else {
             SetText(*hud_.combo, "");
         }
-        const int playerCount = static_cast<int>(state.players.size());
-        for (int i = 0; i < 2; ++i) {
-            const bool visible = i < playerCount;
-            const ItemId hand = visible ? state.players[static_cast<std::size_t>(i)].heldItem : kNoItem;
-            hud_.refreshHand(state, i, hand, visible);
+        for (std::size_t i = 0; i < hud_.hands.size(); ++i) {
+            hud_.hands[i].refresh(state, i);
         }
         hud_.refreshOrders(state);
     }
@@ -557,42 +563,34 @@ private:
         if (kitchen_ || !session.startLevel(level)) {
             return false;
         }
-        // 联机主机只控制 1 号玩家；单机/同屏双人两个都控制
-        const unsigned int mask = (dynamic_cast<NetHostSession*>(&session) != nullptr) ? 0x1u : 0x3u;
+        // 主机只收 1 号玩家的键盘输入。同屏模式收两位玩家的输入。
+        const unsigned int mask = (&session == hostSession_.get()) ? 0x1u : 0x3u;
+        if (enterKitchen(session, level.mapId, mask)) {
+            return true;
+        }
+        session.leaveLevel();
+        return false;
+    }
+
+    // 客机接到房主的开局消息后直接进入场景，只收 2 号玩家输入。
+    bool startClientKitchen(MapId mapId) {
+        return clientSession_ && !kitchen_ && enterKitchen(*clientSession_, mapId, 0x2u);
+    }
+
+    bool enterKitchen(GameSession& session, MapId mapId, unsigned int playerMask) {
         auto self = shared_from_this();
-        kitchen_ = KitchenScene::createForSession(session, level.mapId,
+        kitchen_ = KitchenScene::createForSession(session, mapId,
             [self](float delta, const GameSnapshot& state, const CommandOutcome* outcome) {
                 self->onFrame(delta, state, outcome);
-            }, mask);
+            }, playerMask);
         if (!kitchen_) {
-            session.leaveLevel();
             return false;
         }
+
         session_ = &session;
         kitchen_->addChild(LayerColor::create(Color4B(19, 29, 43, 255)), -1);
         attachHud(*kitchen_, GetRecipe);
         refreshHud(session.snapshot());
-        Director::getInstance()->replaceScene(kitchen_);
-        return true;
-    }
-
-    // 联机客户端：等主机发来开局消息后进入厨房，只控制 2 号玩家
-    bool startClientKitchen(MapId mapId) {
-        if (kitchen_ || !clientSession_) {
-            return false;
-        }
-        auto self = shared_from_this();
-        kitchen_ = KitchenScene::createForSession(*clientSession_, mapId,
-            [self](float delta, const GameSnapshot& state, const CommandOutcome* outcome) {
-                self->onFrame(delta, state, outcome);
-            }, 0x2u);
-        if (!kitchen_) {
-            return false;
-        }
-        session_ = clientSession_.get();
-        kitchen_->addChild(LayerColor::create(Color4B(19, 29, 43, 255)), -1);
-        attachHud(*kitchen_, GetRecipe);
-        refreshHud(session_->snapshot());
         Director::getInstance()->replaceScene(kitchen_);
         return true;
     }
@@ -714,7 +712,7 @@ private:
     void startHosting() {
         stopKitchen();
         resetNetworkSessions();
-        hostSession_.reset(new NetHostSession());
+        hostSession_ = std::make_unique<NetHostSession>();
         if (!hostSession_->StartListening()) {
             showMessageScreen("Could not listen on port " + std::to_string(net::kDefaultPort) + "\nIs another game already hosting?");
             return;
@@ -800,7 +798,7 @@ private:
             if (status) status->setString("Please type an IP address first.");
             return;
         }
-        clientSession_.reset(new NetClientSession());
+        clientSession_ = std::make_unique<NetClientSession>();
         if (!clientSession_->Connect(ip)) {
             clientSession_.reset();
             if (status) status->setString("Could not connect to " + ip + " : " + std::to_string(net::kDefaultPort));

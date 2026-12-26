@@ -181,6 +181,9 @@ else()
     )
 endif()
 
+# 游戏源码和回归测试统一使用 C++17，引擎沿用自己的编译配置。
+target_compile_features(${APP_NAME} PRIVATE cxx_std_17)
+
 # 链接 Cocos2d-x 游戏引擎
 target_link_libraries(${APP_NAME} cocos2d)
 

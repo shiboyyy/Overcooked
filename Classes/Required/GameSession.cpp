@@ -8,31 +8,76 @@
 #include "PlayerManager.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
+#include <optional>
 #include <vector>
 
 namespace overcooked {
 namespace {
 
-// 连续出餐奖励：距离上一次成功交付不超过 30 秒就算连击。
-// 第 2 连 +5，第 3 连 +10，第 4 连 +15，第 5 连起封顶 +20。
-constexpr double kComboWindowSeconds = 30.0;
-constexpr int kComboBonusStep = 5;
-constexpr int kMaxComboBonusSteps = 4;
+// 连击只根据成功交付的时间推进，快照读取不会改变连击状态。
+class DeliveryCombo {
+public:
+    int countAt(double elapsed) const {
+        return lastDelivery_ && elapsed - *lastDelivery_ <= kWindowSeconds ? count_ : 0;
+    }
+
+    void applyTo(CommandOutcome& result, double elapsed) {
+        const int preceding = countAt(elapsed);
+        count_ = preceding + 1;
+        lastDelivery_ = elapsed;
+        result.comboCount = count_;
+        result.comboBonus = DeliveryComboBonus(static_cast<std::size_t>(preceding));
+        result.scoreDelta += result.comboBonus;
+    }
+
+private:
+    static constexpr double kWindowSeconds = 30.0;
+    std::optional<double> lastDelivery_;
+    int count_ = 0;
+};
 
 // 一局的所有可变数据随 Round 一起销毁，重开不会继承旧分数或旧食材。
 struct Round {
-    explicit Round(const LevelConfig& config) : level(config) {
+    explicit Round(const LevelConfig& config)
+        : level(config), movement(static_cast<std::size_t>(config.playerCount)) {
         orders->reset(level);
+    }
+
+    // 工位、玩家和订单都准备好后，外层才会用这局替换旧局。
+    bool initialize() {
+        const auto* map = GetMapDefinition(level.mapId);
+        return map && kitchen.initialize(*map) && players.ResetPlayers(map, level.playerCount);
     }
 
     double remainingSeconds() const {
         return level.durationSeconds - elapsed;
     }
 
-    // 序号 0 代表未编号。编号指令只认第一次，即使当时距离太远也不能重放。
-    bool acceptSequence(std::uint32_t sequence) {
+    void stopMovement() {
+        std::fill(movement.begin(), movement.end(), PlayerCommand{});
+    }
+
+    void finishIfNeeded() {
+        if (elapsed >= level.durationSeconds || orders->allOrdersFinished()) {
+            phase = RoundPhase::Finished;
+            stopMovement();
+        }
+    }
+
+    // 只有厨房确认交单成功，才计算连击、累加分数并检查最后一单。
+    void recordDelivery(CommandOutcome& result) {
+        combo.applyTo(result, elapsed);
+        score += result.scoreDelta;
+        finishIfNeeded();
+    }
+
+    // 主机与客机各自编号。每位玩家只和自己的上一条交互指令比较。
+    bool acceptInteraction(const PlayerCommand& command) {
+        const auto sequence = command.sequence;
+        auto& lastInteraction = lastInteractions[static_cast<std::size_t>(command.player - 1)];
         if (sequence == 0) {
             return true;
         }
@@ -49,9 +94,8 @@ struct Round {
     RoundPhase phase = RoundPhase::Running;
     double elapsed = 0.0;
     int score = 0;
-    int comboCount = 0;                 // 连续交付计数：1 = 刚开头，2 = 两连……
-    double lastDeliveryElapsed = -1e9;  // 上一次交付成功时的局内秒数
-    std::uint32_t lastInteraction = 0;
+    DeliveryCombo combo;
+    std::array<std::uint32_t, kMaxPlayerCount> lastInteractions{};
     std::vector<PlayerCommand> movement;  // 每名玩家一格，按玩家编号顺序
     PlayerManager players;
     std::unique_ptr<OrderSystem> orders = CreateOrderSystem();
@@ -63,18 +107,11 @@ public:
         if (!IsValidLevel(level) || lastRound_ == std::numeric_limits<RoundId>::max()) {
             return false;
         }
-        const auto* map = GetMapDefinition(level.mapId);
-        if (!map) {
+        // 重开时传入的 level 可能属于旧局，替换前必须完成复制和初始化。
+        auto next = std::make_unique<Round>(level);
+        if (!next->initialize()) {
             return false;
         }
-        // 先准备新局，初始化成功后再替换旧局。重开时 level 可能就来自旧局。
-        auto next = std::unique_ptr<Round>(new Round(level));
-        // 玩家数来自关卡配置：1 单人，2 同屏双人或联机
-        const int playerCount = (level.playerCount > 0) ? level.playerCount : 1;
-        if (!next->kitchen.initialize(*map) || !next->players.ResetPlayers(map, playerCount)) {
-            return false;
-        }
-        next->movement.assign(static_cast<std::size_t>(playerCount), PlayerCommand());
         next->id = ++lastRound_;
         round_.swap(next);
         return true;
@@ -84,16 +121,12 @@ public:
         if (!isRunning()) {
             return;
         }
-        // 空指令用于停步。不存在的玩家号直接忽略，不能覆盖别人的移动。
-        if (command.player != kNoPlayer && !round_->players.GetState(command.player)) {
+        // 单人旧调用用空指令停步，明确指定玩家的输入只更新自己的移动槽。
+        const PlayerId player = command.player == kNoPlayer ? 1 : command.player;
+        if (player < 1 || player > round_->level.playerCount) {
             return;
         }
-        // 按玩家编号放进各自的移动槽：1 号玩家 -> 第 0 格，2 号玩家 -> 第 1 格
-        const std::size_t index = (command.player == kNoPlayer)
-            ? 0 : static_cast<std::size_t>(command.player - 1);
-        if (index >= round_->movement.size()) {
-            return;
-        }
+        const auto index = static_cast<std::size_t>(player - 1);
         auto& movement = round_->movement[index];
         movement = command;
         movement.interactPressed = false;  // 空格仅由 submit 处理一次。
@@ -125,10 +158,7 @@ public:
         // 炉灶需要本帧经过的秒数，订单需要从开局起累计的秒数。
         round.kitchen.advance(step);
         round.orders->advanceTo(round.elapsed);
-        if (round.elapsed >= round.level.durationSeconds) {
-            round.phase = RoundPhase::Finished;
-            round.movement.assign(round.movement.size(), PlayerCommand());
-        }
+        round.finishIfNeeded();
     }
 
     CommandOutcome submit(const PlayerCommand& command) override {
@@ -147,7 +177,7 @@ public:
         if (!player) {
             return CommandOutcome::denied(PlayerDenialReason::kNoPlayer);
         }
-        if (!round.acceptSequence(command.sequence)) {
+        if (!round.acceptInteraction(command)) {
             return CommandOutcome();  // 重复指令不操作，也不覆盖上一条界面提示。
         }
         const auto reason = round.players.CanInteractWith(command.player, player->target.station);
@@ -155,27 +185,15 @@ public:
             return CommandOutcome::denied(reason);
         }
         auto result = round.kitchen.interact(*player, round.players, *round.orders);
-        // 唯一加分入口。餐盘消费失败、错单和普通拿放的 scoreDelta 都是 0。
         if (result.completedOrder) {
-            // 连续出餐奖励：距离上一次成功交付不超过 kComboWindowSeconds 秒就算连击
-            if (round.elapsed - round.lastDeliveryElapsed <= kComboWindowSeconds) {
-                round.comboCount += 1;
-            } else {
-                round.comboCount = 1;
-            }
-            round.lastDeliveryElapsed = round.elapsed;
-            const int extra = std::min(round.comboCount - 1, kMaxComboBonusSteps) * kComboBonusStep;
-            result.comboCount = round.comboCount;
-            result.comboBonus = extra;
-            result.scoreDelta += extra;
+            round.recordDelivery(result);
         }
-        round.score += result.scoreDelta;
         return result;
     }
 
     void pause() override {
         if (isRunning()) {
-            round_->movement.assign(round_->movement.size(), PlayerCommand());
+            round_->stopMovement();
             round_->phase = RoundPhase::Paused;
         }
     }
@@ -209,21 +227,11 @@ public:
         state.score = round.score;
         state.targetScore = round.level.targetScore;
         // 连击只在时间窗口内显示；超时没再交单就归零
-        state.comboCount = (round.elapsed - round.lastDeliveryElapsed <= kComboWindowSeconds)
-            ? round.comboCount : 0;
+        state.comboCount = round.combo.countAt(round.elapsed);
         state.players = round.players.Players();
         state.orders = round.orders->orders();
-        round.kitchen.copyTo(state);
-
-        // 会移动的工位：按本局已过的秒数填上此刻所在的格子
-        const auto* map = GetMapDefinition(round.level.mapId);
-        if (map) {
-            for (auto& view : state.stations) {
-                if (const auto* placement = map->FindStationById(view.state.id)) {
-                    view.cell = placement->CellAt(round.elapsed);
-                }
-            }
-        }
+        // 初始化时已验证地图。工位、加工进度和移动餐车坐标在同一次遍历中写入。
+        round.kitchen.copyTo(state, *round.players.GetMap(), round.elapsed);
         return state;
     }
 
@@ -251,7 +259,7 @@ private:
 }  // namespace
 
 std::unique_ptr<GameSession> CreateGameSession() {
-    return std::unique_ptr<GameSession>(new LocalSession());
+    return std::make_unique<LocalSession>();
 }
 
 }  // namespace overcooked

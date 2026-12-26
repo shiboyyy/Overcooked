@@ -58,6 +58,7 @@ bool DecodeStartLevel(const std::uint8_t* data, std::size_t size, StartLevelInfo
 std::vector<std::uint8_t> EncodeSnapshot(const GameSnapshot& state);
 bool DecodeSnapshot(const std::uint8_t* data, std::size_t size, GameSnapshot& out);
 
+// 版本 2 把局号放进输入消息。解析成功时同时写出指令和局号。
 std::vector<std::uint8_t> EncodeCommand(const PlayerCommand& command, RoundId roundId);
 bool DecodeCommand(const std::uint8_t* data, std::size_t size, PlayerCommand& out, RoundId& roundId);
 

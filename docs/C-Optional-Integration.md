@@ -22,7 +22,7 @@ Windows 联机首版已能复用现有的 A、B 接口。下方待接清单对�
 
 | 项目 | 请 A 提供 | C 接在哪里 |
 |---|---|---|
-| 地图几何编辑 | 从可编辑的布局生成 `MapDefinition` 的入口，以及类似 `ValidateMap(map, playerCount, error)` 的校验。至少检查边界、工位重叠、取料配置、玩家出生点和动态路径。约定布局存盘的数据结构。 | 扩展 `LevelFile` 与编辑器，持久化自定义布局。正式对局需要持有布局，A 的绘图、碰撞、交互都使用同一份地图。 |
+| 地图几何编辑 | 从可编辑的布局生成 `MapDefinition` 的入口，以及类似 `ValidateMap(map, playerCount, error)` 的校验。至少检查边界、工位重叠、取料配置、玩家出生点和动态路径。约定布局存盘的数据结构。 | 扩展 `LevelConfig` 与编辑器，持久化自定义布局。正式对局需要持有布局，A 的绘图、碰撞、交互都使用同一份地图。 |
 | 外带工位布局 | B 定下打包工位类型后，添加地图编码、可交互工位、名称及显示资源。至少给一张包含打包台的样例图。 | C 把外带订单加入样例关卡，并在订单栏提示是否需要打包。 |
 | 动态工位边界 | 如果餐车目标格有人，约定延后移动或其他处理，并把结果统一给碰撞和显示。 | C 继续用本局有效秒数推进，保存动态工位的稳定编号。 |
 
@@ -53,7 +53,7 @@ Windows 联机首版已能复用现有的 A、B 接口。下方待接清单对�
 
 ## 新增的程序源文件
 
-统计基线为合入选做前的 `feature/order-game`（`ffa309e`）。共 17 个新 `.cpp` 或 `.h`，其中 12 个来自队友分支、5 个是 C 本地新增。
+以下是相对合入选做前的 `feature/order-game`（`ffa309e`），新增或调整的重点源文件。
 
 | 文件 | 来源 | 功能 |
 |---|---|---|
@@ -64,9 +64,8 @@ Windows 联机首版已能复用现有的 A、B 接口。下方待接清单对�
 | `Classes/NetSession.cpp` | 队友新增，C 更新 | 实现主机和客户端，房主推进游戏，客机提交按键并应用房主快照。 |
 | `Interface/NetSession.h` | 队友 | 声明 `NetHostSession`、`NetClientSession` 以及建房、加入和轮询接口。 |
 | `Classes/Required/LevelEditorScene.cpp` | C 本地新增 | 实现关卡规则编辑界面，提供保存、加载和本地试玩。 |
-| `Classes/Required/LevelEditorScene.h` | C 本地新增 | 声明创建编辑器场景的入口和试玩、返回回调。 |
-| `Classes/Required/LevelFile.cpp` | C 本地新增 | 校验关卡和出单表，读取和写入 OC2 格式。 |
-| `Interface/LevelFile.h` | C 本地新增 | 声明关卡校验、读写接口和文件上限。 |
+| `Interface/GameUi.h` | C 更新 | 声明主菜单和关卡编辑界面的创建入口。 |
+| `Classes/Required/LevelConfig.cpp`、`Interface/LevelConfig.h` | C 更新 | 管理内置关卡、校验规则和 OC2 存读档。 |
 | `tests/NetTest.cpp` | 队友新增，C 更新 | 验证协议往返、真实本机 TCP 回环、暂停重开同步和旧局指令丢弃。 |
 | `tests/EnhancementTest.cpp` | 队友 | 验证同屏双人、地图、动态餐车、烤箱、新菜谱和连击。 |
 | `tests/SinglePlayerCookingTest.cpp` | 队友 | 验证单人完成基础汉堡并出餐。 |

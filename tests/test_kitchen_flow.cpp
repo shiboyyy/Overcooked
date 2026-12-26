@@ -1,4 +1,4 @@
-﻿// A、B、C 联调回归。两关各走一次，检查食材加工、出餐、重复输入、结算和重开。
+﻿// A、B、C 联调回归。四关各走一次，检查食材加工、出餐、重复输入、结算和重开。
 // 独立测试程序，使用真实的对局接口，不依赖游戏窗口。
 #ifdef NDEBUG
 #undef NDEBUG
@@ -201,13 +201,23 @@ int main() {
                       << " score=" << game->snapshot().score << std::endl;
             assert(served.completedOrder && served.completedOrderId == id);
             assert(served.scoreDelta == row.points + served.comboBonus);
-            assert(!use(*game,true).action.success);
             auto state = game->snapshot();
             assert(state.score == points);
             assert(state.players.front().IsHandEmpty());
             assert(state.items.empty() && state.plates.empty());
-            assert(use(*game).action.playerReason == PlayerDenialReason::kHandEmpty);
-            assert(game->snapshot().score == points);
+            const bool isLastOrder = id == static_cast<OrderId>(level.schedule.size());
+            if (isLastOrder) {
+                // 所有订单都做完后立即结算，不再空等剩余时间
+                assert(state.phase == RoundPhase::Finished);
+                RoundResult early;
+                assert(game->tryGetResult(early) && early.reachedTarget &&
+                       early.finalScore == points);
+                assert(!use(*game).action.success);
+            } else {
+                assert(!use(*game,true).action.success);
+                assert(use(*game).action.playerReason == PlayerDenialReason::kHandEmpty);
+                assert(game->snapshot().score == points);
+            }
         }
         game->advance(level.durationSeconds);
         RoundResult result;
