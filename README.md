@@ -317,8 +317,8 @@ Overcooked/
 | 成员 | 负责 | 对应文档 |
 |---|---|---|
 | **A 汪舒琪** | 角色移动 / 碰撞 / 交互判定、输入、地图与厨房场景；最终优化：联机、同屏双人、新地图/关卡、动态工位、连击、图标、测试 | `docs/A-Work.md`、`docs/Enhancement.md` |
-| **B YangNing** | 食材、加工工位、菜谱、餐盘与出餐消耗、食物图标 | `docs/B-Cooking.md`、`docs/B-Serving-Update.md`、`docs/Batch1.md`~`Batch3.md`、`docs/Integration-5.10.4.md` |
-| **C** | 订单、计分、关卡流程、菜单 / 选关 / 订单栏 / 暂停 / 结算界面 | `Interface/overcooked-C-interface-delivery.md`、`Classes/Required/` 里的注释 |
+| **B shiboyu** | 食材、加工工位、菜谱、餐盘与出餐消耗、食物图标 | `docs/B-Cooking.md`、`docs/B-Serving-Update.md`、`docs/Batch1.md`~`Batch3.md`、`docs/Integration-5.10.4.md` |
+| **C YangNing** | 订单、计分、关卡流程、菜单 / 选关 / 订单栏 / 暂停 / 结算界面 | `Interface/overcooked-C-interface-delivery.md`、`Classes/Required/` 里的注释 |
 
 文档怎么找：
 
@@ -379,7 +379,7 @@ powershell -ExecutionPolicy Bypass -File tools\lan_smoke_test.ps1
 
 - **`Resources/icons/` 的 29 个界面 / 工位图标**：来自 **Twemoji**（Twitter/X 开源、现由社区维护的 Emoji 图标集，<https://github.com/jdecked/twemoji>），许可 **CC-BY 4.0**（<https://creativecommons.org/licenses/by/4.0/>）。我们下载了 72×72 的 PNG 并原样使用（图形版权归 Twemoji 项目与 Twitter/X 所有，署名见下）。
 - **`Resources/food/` 的 19 张食材 / 菜品图**：
-  - 其中 13 张（`basic_burger`、`bun`、`burnt_patty`、`chopped_lettuce`、`chopped_tomato`、`cooked_patty`、`deluxe_burger`、`lettuce`、`lettuce_burger`、`patty`、`plate`、`tomato`、`tomato_burger`）是 B（YangNing）在 `feature/cooking` 里加的；
+  - 其中 13 张（`basic_burger`、`bun`、`burnt_patty`、`chopped_lettuce`、`chopped_tomato`、`cooked_patty`、`deluxe_burger`、`lettuce`、`lettuce_burger`、`patty`、`plate`、`tomato`、`tomato_burger`）是 B（shiboyu）在 `feature/cooking` 里加的；
   - 另外 6 张（`cheese`、`toasted_bun`、`burnt_bun`、`cheese_burger`、`toasted_burger`、`toasted_deluxe`）是用 `tools/make_food_icons.py` 把 Twemoji 原图合成出来的 192×192 PNG。
 - **`Resources/ui/` 的 33 张界面贴图**（主菜单 / 选关背景、九宫格按钮与面板、弹窗、关卡卡片、侧栏底板、9 种工位底座、地板与墙、进度条、光晕 / 高亮 / 光环 / 影子）：本项目**原创**，由 `tools/make_ui_assets.py` 用 Python PIL 现画（圆角矩形、渐变、高光都是脚本里的几何图形），不来自任何第三方素材；`python tools/make_ui_assets.py` 可以整套重新生成。正版《胡闹厨房》的图片、图标、字体一概没有使用。
 - **怎么换图、怎么改图标、新菜怎么配图**：见 `docs/Enhancement.md` 8.3（找图 → 放哪个目录 → 改哪几处代码 → 重新编译 / 重跑脚本）；这一轮的新界面、新贴图和规则修正见 [`docs/Polish-Log.md`](docs/Polish-Log.md)。

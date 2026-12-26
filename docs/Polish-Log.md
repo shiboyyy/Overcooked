@@ -109,7 +109,7 @@
 **素材来源与许可**：
 
 - `Resources/ui/*.png`：本项目原创，由 `tools/make_ui_assets.py` 用 PIL 生成，无第三方版权。
-- `Resources/food/*.png`：13 张是 B（YangNing）在 `feature/cooking` 里做的；另外 6 张（`cheese`、`toasted_bun`、`burnt_bun`、`cheese_burger`、`toasted_burger`、`toasted_deluxe`）是 `tools/make_food_icons.py` 用 Twemoji 图标合成的，所以跟随 Twemoji 的 CC-BY 4.0 署名（见 `README.md`）。
+- `Resources/food/*.png`：13 张是 B（shiboyu）在 `feature/cooking` 里做的；另外 6 张（`cheese`、`toasted_bun`、`burnt_bun`、`cheese_burger`、`toasted_burger`、`toasted_deluxe`）是 `tools/make_food_icons.py` 用 Twemoji 图标合成的，所以跟随 Twemoji 的 CC-BY 4.0 署名（见 `README.md`）。
 - `Resources/icons/*.png`：来自开源项目 **Twemoji**（Twitter / X，CC-BY 4.0）的 72×72 PNG 原图，是上一轮加的，这一轮没有改动；许可与署名见 `README.md` 和 `Enhancement.md` 第 8 节。
 - 没有使用正版《胡闹厨房》的任何图片、图标或字体文件。
 

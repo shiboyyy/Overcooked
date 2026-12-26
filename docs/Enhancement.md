@@ -269,7 +269,7 @@
   - 许可：**CC-BY 4.0**（要求署名，署名写在 README 的「图标与素材来源」里）。
   - 清单：`bacon basket bell bento bread burger check cheese chef1 chef2 chef3 cooking cross fire gamepad globe knife lettuce meat onion package pause plate satellite star stopwatch tomato trash trophy`
   - 其中 17 张现在直接画在界面上/地图上；剩下的是给以后换图或者合成食物图用的素材（比如 `bread`、`cheese`、`fire`、`lettuce`、`tomato` 就被 `make_food_icons.py` 拿来合成新菜图）。
-- `Resources/food/` 里原来的 **13 张** 192×192 食物图是 B（YangNing）在 `feature/cooking` 里加的；这次新增 **6 张**：
+- `Resources/food/` 里原来的 **13 张** 192×192 食物图是 B（shiboyu）在 `feature/cooking` 里加的；这次新增 **6 张**：
   - `cheese.png`：直接用 Twemoji 的 cheese；
   - `toasted_bun.png`：面包 + 小火苗角标；
   - `burnt_bun.png`：面包压暗 + 焦斑；
