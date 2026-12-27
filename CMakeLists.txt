@@ -32,13 +32,6 @@ set(APP_NAME Overcooked)
 
 project(${APP_NAME})
 
-# 设置 Xcode 的最低 iOS 系统版本
-if(XCODE)
-    if(NOT DEFINED CMAKE_XCODE_ATTRIBUTE_IPHONEOS_DEPLOYMENT_TARGET)
-        set(CMAKE_XCODE_ATTRIBUTE_IPHONEOS_DEPLOYMENT_TARGET 8.0)
-    endif()
-endif()
-
 # 配置 Cocos2d-x 游戏引擎
 if(NOT DEFINED BUILD_ENGINE_DONE)
     set(COCOS2DX_ROOT_PATH ${CMAKE_CURRENT_SOURCE_DIR}/cocos2d)
@@ -60,8 +53,8 @@ set(GAME_RES_FOLDER
     "${CMAKE_CURRENT_SOURCE_DIR}/Resources"
 )
 
-# 收集 Windows 和 Apple 平台的游戏资源
-if(APPLE OR WINDOWS)
+# 收集 Windows 平台的游戏资源
+if(WINDOWS)
     cocos_mark_multi_resources(
         common_res_files
         RES_TO "Resources"
@@ -87,22 +80,7 @@ file(GLOB_RECURSE GAME_H_FILES CONFIGURE_DEPENDS
 list(APPEND GAME_SOURCE ${GAME_CPP_FILES})
 list(APPEND GAME_HEADER ${GAME_H_FILES})
 
-# 根据不同操作系统添加对应的平台文件
-if(ANDROID)
-    # Android 平台配置
-    set(APP_NAME MyGame)
-
-    list(APPEND GAME_SOURCE
-        proj.android/app/jni/hellocpp/main.cpp
-    )
-
-elseif(LINUX)
-    # Linux 平台配置
-    list(APPEND GAME_SOURCE
-        proj.linux/main.cpp
-    )
-
-elseif(WINDOWS)
+if(WINDOWS)
     # Windows 平台配置
     list(APPEND GAME_HEADER
         proj.win32/main.h
@@ -115,43 +93,6 @@ elseif(WINDOWS)
         ${common_res_files}
     )
 
-elseif(APPLE)
-    if(IOS)
-        # iOS 平台配置
-        list(APPEND GAME_HEADER
-            proj.ios_mac/ios/AppController.h
-            proj.ios_mac/ios/RootViewController.h
-        )
-
-        set(APP_UI_RES
-            proj.ios_mac/ios/LaunchScreen.storyboard
-            proj.ios_mac/ios/LaunchScreenBackground.png
-            proj.ios_mac/ios/Images.xcassets
-        )
-
-        list(APPEND GAME_SOURCE
-            proj.ios_mac/ios/main.m
-            proj.ios_mac/ios/AppController.mm
-            proj.ios_mac/ios/RootViewController.mm
-            proj.ios_mac/ios/Prefix.pch
-            ${APP_UI_RES}
-        )
-
-    elseif(MACOSX)
-        # macOS 平台配置
-        set(APP_UI_RES
-            proj.ios_mac/mac/Icon.icns
-            proj.ios_mac/mac/Info.plist
-        )
-
-        list(APPEND GAME_SOURCE
-            proj.ios_mac/mac/main.cpp
-            proj.ios_mac/mac/Prefix.pch
-            ${APP_UI_RES}
-        )
-    endif()
-
-    list(APPEND GAME_SOURCE ${common_res_files})
 endif()
 
 # 汇总游戏工程所需的源文件和头文件
@@ -161,25 +102,7 @@ set(all_code_files
 )
 
 # 创建游戏程序
-# 非 Android 平台生成可执行文件
-# Android 平台生成动态链接库
-if(NOT ANDROID)
-    add_executable(${APP_NAME} ${all_code_files})
-else()
-    add_library(${APP_NAME} SHARED ${all_code_files})
-
-    add_subdirectory(
-        ${COCOS2DX_ROOT_PATH}/cocos/platform/android
-        ${ENGINE_BINARY_PATH}/cocos/platform
-    )
-
-    target_link_libraries(
-        ${APP_NAME}
-        -Wl,--whole-archive
-        cpp_android_spec
-        -Wl,--no-whole-archive
-    )
-endif()
+add_executable(${APP_NAME} ${all_code_files})
 
 # 游戏源码和回归测试统一使用 C++17，引擎沿用自己的编译配置。
 target_compile_features(${APP_NAME} PRIVATE cxx_std_17)
@@ -211,44 +134,10 @@ target_include_directories(${APP_NAME}
 # 配置游戏程序的基本属性和资源
 setup_cocos_app_config(${APP_NAME})
 
-if(APPLE)
-    # 设置 Apple 平台的资源属性
-    set_target_properties(
-        ${APP_NAME}
-        PROPERTIES RESOURCE "${APP_UI_RES}"
-    )
-
-    if(MACOSX)
-        set_xcode_property(
-            ${APP_NAME}
-            INFOPLIST_FILE
-            "${CMAKE_CURRENT_SOURCE_DIR}/proj.ios_mac/mac/Info.plist"
-        )
-
-    elseif(IOS)
-        set_xcode_property(
-            ${APP_NAME}
-            INFOPLIST_FILE
-            "${CMAKE_CURRENT_SOURCE_DIR}/proj.ios_mac/ios/Info.plist"
-        )
-
-        set_xcode_property(
-            ${APP_NAME}
-            ASSETCATALOG_COMPILER_APPICON_NAME
-            "AppIcon"
-        )
-    endif()
-
-    # 如需进行 Apple 平台代码签名，可设置开发团队编号
-    # set_xcode_property(${APP_NAME} DEVELOPMENT_TEAM "GRLXXXX2K9")
-
-elseif(WINDOWS)
+if(WINDOWS)
     # 将游戏运行所需的 DLL 复制到目标目录
     cocos_copy_target_dll(${APP_NAME})
-endif()
-
-# 将游戏资源复制或链接到程序运行目录
-if(LINUX OR WINDOWS)
+    # 将游戏资源复制或链接到程序运行目录
     cocos_get_resource_path(APP_RES_DIR ${APP_NAME})
 
     cocos_copy_target_res(
