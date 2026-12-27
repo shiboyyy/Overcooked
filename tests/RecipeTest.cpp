@@ -105,7 +105,6 @@ int main()
     // T01 检查菜谱总数
     const vector<RecipeDef>& recipes = GetAllRecipes();
 
-    // 新增了芝士汉堡、烤面包汉堡、豪华烤堡三道菜，共 7 道
     Check(recipes.size() == 7, "T01 Recipe count");
 
     // T02 查询基础汉堡
@@ -208,7 +207,6 @@ int main()
             kBasicBurger, true),
         "T13 Basic burger matching");
 
-
     // T14 生菜汉堡
     manager.Reset();
 
@@ -220,7 +218,6 @@ int main()
         CheckDish(manager, lettucePlate,
             kLettuceBurger, true),
         "T14 Lettuce burger matching");
-
 
     // T15 番茄汉堡
     manager.Reset();
@@ -234,7 +231,6 @@ int main()
             kTomatoBurger, true),
         "T15 Tomato burger matching");
 
-
     // T16 豪华汉堡
     manager.Reset();
 
@@ -246,7 +242,6 @@ int main()
         CheckDish(manager, deluxePlate,
             kDeluxeBurger, true),
         "T16 Deluxe burger matching");
-
 
     // T17 不同装盘顺序
     manager.Reset();
@@ -260,7 +255,6 @@ int main()
             kDeluxeBurger, true),
         "T17 Different ingredient order");
 
-
     // T18 缺少面包胚
     manager.Reset();
 
@@ -273,7 +267,6 @@ int main()
             kNoRecipe, false),
         "T18 Missing bun");
 
-
     // T19 缺少肉饼
     manager.Reset();
 
@@ -285,7 +278,6 @@ int main()
         CheckDish(manager, noPattyPlate,
             kNoRecipe, false),
         "T19 Missing patty");
-
 
     // T20 存在多余食材
     manager.Reset();
@@ -304,7 +296,6 @@ int main()
             kLettuceBurger, true),
         "T20 Extra ingredient");
 
-
     // T21 食材数量相同但种类不同
     manager.Reset();
 
@@ -320,7 +311,6 @@ int main()
             kNoRecipe, false),
         "T21 Wrong ingredient type");
 
-
     // T22 空餐盘
     manager.Reset();
 
@@ -331,12 +321,10 @@ int main()
             kNoRecipe, false),
         "T22 Empty plate");
 
-
     // T23 无效餐盘编号
     manager.Reset();
 
     Check(CheckDish(manager, kNoItem, kNoRecipe, false), "T23 Invalid plate ID");
-
 
     // T24 将普通食材作为餐盘传入
     manager.Reset();
@@ -347,7 +335,6 @@ int main()
         CheckDish(manager, normalItem,
             kNoRecipe, false),
         "T24 Ingredient instead of plate");
-
 
     // T25 食材加工状态不符合菜谱要求
     manager.Reset();
@@ -375,7 +362,6 @@ int main()
     }
 
     Check(wrongStateRejected, "T25 Wrong processing state");
-
 
     // T26 自定义菜谱的食材数量要求
     manager.Reset();
@@ -405,7 +391,6 @@ int main()
 
     Check(quantityRejected, "T26 Ingredient quantity requirements");
 
-
     // T27 删除食材后重新判定
     manager.Reset();
 
@@ -433,7 +418,6 @@ int main()
         CheckDish(manager, removePlate,
             kNoRecipe, false),
         "T27 Evaluate after removing ingredient");
-
 
     // T28 清空餐盘后重新判定
     manager.Reset();

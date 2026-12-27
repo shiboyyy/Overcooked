@@ -1,9 +1,5 @@
 ﻿/**
- * 文件名称：Recipe.cpp
- * 文件功能：实现游戏中的菜谱管理与成菜判定功能。
- * 定义各类汉堡所需的食材及加工要求，
- * 提供菜谱初始化、菜谱查询、菜谱匹配和成菜判定功能，
- * 为订单系统判断玩家制作的菜品提供依据。
+ * Recipe.cpp · 匹配餐盘与配方，并在确认交付后消耗菜品。
  */
 
 #include "Recipe.h"
@@ -15,7 +11,7 @@ namespace overcooked {
     // 获取全部菜谱
     const std::vector<RecipeDef>& GetAllRecipes()
     {
-        // 定义四种食材的加工要求
+        // 定义各类食材的切配和加热要求
         static const IngredientRequirement bun = {
             IngredientKind::Bun, 1, CutState::Raw, HeatState::Unheated
         };
@@ -32,7 +28,7 @@ namespace overcooked {
             IngredientKind::Tomato, 1, CutState::Chopped, HeatState::Unheated
         };
 
-        // 烤过的面包胚：heatState 变成 Cooked（烤箱烤香），和生面包胚区分开
+        // 原味和烤面包胚共用 Bun，通过加热状态区分。
         static const IngredientRequirement toastedBun = {
             IngredientKind::Bun, 1, CutState::Raw, HeatState::Cooked
         };
@@ -45,7 +41,6 @@ namespace overcooked {
         // 初始化全部菜谱
         static const std::vector<RecipeDef> recipes = {
 
-            // 基础汉堡
             {
                 kBasicBurger,
                 "基础汉堡",
@@ -53,7 +48,6 @@ namespace overcooked {
                 true
             },
 
-            // 生菜汉堡
             {
                 kLettuceBurger,
                 "生菜汉堡",
@@ -61,7 +55,6 @@ namespace overcooked {
                 true
             },
 
-            // 番茄汉堡
             {
                 kTomatoBurger,
                 "番茄汉堡",
@@ -69,7 +62,6 @@ namespace overcooked {
                 true
             },
 
-            // 豪华汉堡
             {
                 kDeluxeBurger,
                 "豪华汉堡",
@@ -77,7 +69,6 @@ namespace overcooked {
                 true
             },
 
-            // 芝士汉堡
             {
                 kCheeseBurger,
                 "芝士汉堡",
@@ -85,7 +76,6 @@ namespace overcooked {
                 true
             },
 
-            // 烤面包汉堡：面包胚要先放进烤箱烤香
             {
                 kToastedBurger,
                 "烤面包汉堡",
@@ -93,7 +83,6 @@ namespace overcooked {
                 true
             },
 
-            // 豪华烤堡：烤香面包 + 肉饼 + 生菜 + 番茄
             {
                 kToastedDeluxe,
                 "豪华烤堡",
@@ -283,7 +272,6 @@ namespace overcooked {
         // 未匹配任何菜谱
         return dish;
     }
-
 
     // 保留 ClearPlate 的复用语义，只有正式出餐才消耗整盘。
     bool ConsumeServedDish(ItemManager& manager, ItemId& heldItem)

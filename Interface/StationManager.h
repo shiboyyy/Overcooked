@@ -1,9 +1,5 @@
 ﻿/**
- * 文件名称：StationManager.h
- * 文件功能：声明工位管理类及相关操作接口。
- * 负责工位初始化、状态查询、物品存放、
- * 食材供应及加工进度管理，
- * 为玩家交互和游戏对局提供工位操作支持。
+ * StationManager.h · 提供工位初始化、物品转移、加工计时和交付检查接口。
  */
 
 #pragma once
@@ -26,7 +22,7 @@ public:
     // 判断指定工位是否存在
     bool HasStation(StationId id) const;
 
-    // 查询指定工位的状态，不存在时返回nullptr
+    // 查询指定工位的状态，不存在时返回 nullptr
     // 成功重新初始化工位后，原有工位指针失效
     const StationState* GetStation(StationId id) const;
 
@@ -47,8 +43,7 @@ public:
     // 从食材箱获取食材
     ActionResult SupplyIngredient(StationId id, ItemManager& itemManager, ItemId& heldItem);
 
-    // 从装盘台拿一个干净的空餐盘。装盘台就是盘子堆，不限量：
-    // 就算台面上已经放着餐盘，空手时照样能再领一个新盘子。
+    // 空手调用时发放新盘，不取走台面上的已有物品。
     ActionResult SupplyPlate(StationId id, ItemManager& itemManager, ItemId& heldItem);
 
     // ===== 物品转移功能 =====
@@ -89,7 +84,7 @@ public:
     ActionResult PlateFromCrate(StationId id, ItemManager& itemManager, ItemId& heldItem);
 
     // 检查玩家手中的菜品是否满足出餐条件，不消耗物品
-    // 失败时将dish恢复为默认值
+    // 失败时将 dish 恢复为默认值
     ActionResult CheckServingDish(StationId id, const ItemManager& itemManager, ItemId heldItem, DishInfo& dish) const;
 
 private:

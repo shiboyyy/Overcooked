@@ -1,21 +1,15 @@
 ﻿/**
- * 文件名称：ItemManager.cpp
- * 文件功能：实现物品管理模块的具体功能。
- * 包括物品编号分配、物品创建与删除、
- * 食材加工状态转换、食材装盘及餐盘清理，
- * 负责维护物品状态和餐盘内容的一致性。
+ * ItemManager.cpp · 维护物品生命周期以及食材和餐盘之间的引用。
  */
 
 #include "ItemManager.h"
 #include <algorithm>
 #include <cstddef>
 
-
 namespace overcooked
 {
     // 餐盘最大食材数量
     const int ItemManager::kMaxPlateIngredients = 4;
-
 
     // 分配物品编号
     ItemId ItemManager::AllocateItemId()
@@ -28,11 +22,10 @@ namespace overcooked
         return nextItemId++;
     }
 
- 
     // 创建食材
     ItemId ItemManager::CreateIngredient(IngredientKind ingredient)
     {
-        // 检查食材类型是否合法（新增芝士）
+        // 检查食材类型是否合法
         if (ingredient != IngredientKind::Bun &&
             ingredient != IngredientKind::Lettuce &&
             ingredient != IngredientKind::Tomato &&
@@ -134,8 +127,7 @@ namespace overcooked
         }
         else
         {
-            // 如果删除的是食材
-            // 同时移除餐盘中的对应编号
+            // 删除食材时同步移除餐盘中的引用。
             for (auto& entry : plates)
             {
                 auto& ingredients = entry.second.ingredients;
@@ -213,7 +205,7 @@ namespace overcooked
         return result;
     }
 
-    // 完成肉饼加热
+    // 将肉饼煎熟或将面包胚烤香
     ActionResult ItemManager::CookIngredient(ItemId id)
     {
         ActionResult result;
@@ -266,7 +258,7 @@ namespace overcooked
 
         return result;
     }
-    // 将肉饼标记为烧焦
+    // 将肉饼或面包胚标记为烧焦
     ActionResult ItemManager::BurnIngredient(ItemId id)
     {
         ActionResult result;

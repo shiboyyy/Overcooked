@@ -6,6 +6,7 @@
  * 同时覆盖完整烹饪流程、游戏重置和异常状态恢复。
  */
 
+#include <cstddef>
 #include <iostream>
 #include <cmath>
 #include <vector>
@@ -1535,8 +1536,8 @@ int main()
 
         Check(!result.success, "T151 Reject serving on counter");
 
-        // T152 模拟订单匹配成功后的清盘
-        Check(itemManager.ClearPlate(plateId), "T152 Clear plate after delivery");
+        // T152 单独验证 ClearPlate，不执行整盘消费
+        Check(itemManager.ClearPlate(plateId), "T152 Clear plate contents");
 
         // T153 清盘后保留餐盘
         Check(itemManager.HasItem(plateId) &&
@@ -1545,10 +1546,10 @@ int main()
                   plateId)->ingredients.empty(),
               "T153 Preserve empty plate");
 
-        // T154 已交付的食材被删除
+        // T154 清盘后删除盘内食材
         Check(!itemManager.HasItem(bunId) &&
               !itemManager.HasItem(pattyId),
-              "T154 Remove delivered ingredients");
+              "T154 Remove cleared ingredients");
     }
 
     // ========================================
@@ -1564,7 +1565,7 @@ int main()
             false, false, true, true
         };
 
-        int expectedCounts[] = {
+        const std::size_t expectedCounts[] = {
             2, 3, 3, 4
         };
 
@@ -1622,8 +1623,7 @@ int main()
 
             Check(made &&
                   plate != nullptr &&
-                  plate->ingredients.size() ==
-                      expectedCounts[i],
+                  plate->ingredients.size() == expectedCounts[i],
                   countNames[i]);
 
             // 检查菜品是否可以出餐
@@ -1766,7 +1766,7 @@ int main()
     }
 
     // ========================================
-    // 十三、连续出餐与餐盘重复使用测试
+    // 十三、出餐检查与清盘后复用餐盘
     // T181～T190
     // ========================================
     {
@@ -1796,7 +1796,7 @@ int main()
             firstIngredients = firstPlate->ingredients;
         }
 
-        // T183 模拟订单成功后的清盘
+        // T183 清除食材，保留餐盘供下次装盘
         Check(itemManager.ClearPlate(reusablePlateId), "T183 Clear first burger");
 
         // T184 第一个汉堡的食材全部删除
@@ -1967,10 +1967,10 @@ int main()
     }
 
     // ========================================
-    // 十五、异常工位恢复与出餐信息重置测试（T201～T206）
+    // 十五、工位恢复、出餐信息重置与直接装盘（T201～T212）
     // ========================================
     {
-        // T201 模拟工位上的物品被其他模块异常删除
+        // T201 切菜台上的物品被删除后恢复为空闲状态
         {
             bool initialized = InitializeCookingTest(manager, itemManager, map, heldItem);
             heldItem = itemManager.CreateIngredient(IngredientKind::Lettuce);
@@ -1991,7 +1991,7 @@ int main()
                   "T201 Recover cutting board after item removal");
         }
 
-        // T202 模拟工位上的物品被其他模块异常删除
+        // T202 炉灶上的物品被删除后恢复为空闲状态
         {
             bool initialized = InitializeCookingTest(manager, itemManager, map, heldItem);
             heldItem = itemManager.CreateIngredient(IngredientKind::Patty);
@@ -2011,7 +2011,7 @@ int main()
                   "T202 Recover stove after item removal");
         }
 
-        // T203 模拟工位上的物品被其他模块异常删除
+        // T203 普通台面上的物品被删除后恢复为空闲状态
         {
             bool initialized = InitializeCookingTest(manager, itemManager, map, heldItem);
             heldItem = itemManager.CreateIngredient(IngredientKind::Bun);
@@ -2031,7 +2031,7 @@ int main()
                   "T203 Recover counter after item removal");
         }
 
-        // T204 模拟工位上的物品被其他模块异常删除
+        // T204 装盘台上的物品被删除后恢复为空闲状态
         {
             bool initialized = InitializeCookingTest(manager, itemManager, map, heldItem);
             heldItem = itemManager.CreatePlate();

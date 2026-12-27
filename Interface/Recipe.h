@@ -1,9 +1,5 @@
 ﻿/**
- * 文件名称：Recipe.h
- * 文件功能：定义游戏中的菜谱数据结构及相关功能接口。
- * 记录菜品编号、名称、所需食材及加工要求，
- * 提供菜谱查询、菜谱匹配和成菜判定功能，
- * 为烹饪系统与订单系统之间的信息交互提供支持。
+ * Recipe.h · 定义配方要求，提供菜谱查询、判菜和出餐消费接口。
  */
 
 #pragma once
@@ -46,7 +42,6 @@ namespace overcooked {
     constexpr RecipeId kLettuceBurger = 2;
     constexpr RecipeId kTomatoBurger = 3;
     constexpr RecipeId kDeluxeBurger = 4;
-    // 新增：用到芝士（直接装盘）和烤箱（面包胚烤香）的菜谱
     constexpr RecipeId kCheeseBurger = 5;
     constexpr RecipeId kToastedBurger = 6;
     constexpr RecipeId kToastedDeluxe = 7;

@@ -102,7 +102,7 @@ int main() {
         assert(!ConsumeServedDish(items, held));
         std::cout << "PASS " << recipe.name << std::endl;
     }
-    // 新增 6 个图标：cheese、toasted_bun、burnt_bun、cheese_burger、toasted_burger、toasted_deluxe
+    // 按实际访问的图片路径去重，未覆盖的图片不计入。
     assert(icons.size() == 18);
-    std::cout << "PASS 13 visual resources" << std::endl;
+    std::cout << "PASS " << icons.size() << " visual resources" << std::endl;
 }

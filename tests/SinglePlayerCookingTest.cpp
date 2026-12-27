@@ -1,4 +1,4 @@
-﻿// 5.10.4 第一批：真实玩家与工位，单笔订单替身。测试程序独立编译。
+﻿// 使用真实玩家与工位、单笔订单替身验证从取料到交付的流程。
 #include "OvercookedInterfaces.h"
 #include "PlayerManager.h"
 #include "StationManager.h"

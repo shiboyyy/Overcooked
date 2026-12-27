@@ -1,19 +1,14 @@
 ﻿#pragma once
 
 /**
- * 文件名称：Station.h
- * 负责人：B
- * 文件功能：定义游戏中的工位类型、加工阶段及运行状态，
- * 包括食材箱、切菜台、炉灶、装盘台、出餐口、
- * 垃圾桶和普通台面，为地图管理、工位管理及
- * 游戏界面提供统一的工位数据类型。
+ * Station.h · B 模块的工位类型、加工阶段和运行状态。
  */
 
 #include <cstdint>
 #include "Ids.h"
 #include "ItemTypes.h"
 
-namespace overcooked 
+namespace overcooked
 {
 
     // 工位类型
@@ -26,7 +21,7 @@ namespace overcooked
         kServingBin,     // 出餐口
         kTrash,          // 垃圾桶
         kCounter,        // 普通台面
-        kOven            // 烤箱：把面包胚烤成焦香面包，烤久了会烤焦
+        kOven            // 烤箱
     };
 
     // 工位枚举值总数，包含kNone
@@ -70,14 +65,13 @@ namespace overcooked
     }
 
     // 工位加工阶段
-    enum class StationProcessState 
+    enum class StationProcessState
     {
         Idle,           // 未进行加工
         Processing,     // 正在加工
         Finished,       // 加工完成
         Burnt           // 已经烧焦
     };
-
 
     // 工位运行状态
     struct StationState

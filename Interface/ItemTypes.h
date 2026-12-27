@@ -1,11 +1,7 @@
 ﻿#pragma once
 
 /**
- * 文件名称：ItemTypes.h
- * 文件功能：定义游戏中的物品类型及其状态，
- * 包括食材种类、切配状态、加热状态、餐盘内容
- * 以及菜品判定结果，为物品管理、工位管理和
- * 订单系统提供统一的数据类型。
+ * ItemTypes.h · 定义食材、餐盘、加工状态和菜品判定结果。
  */
 
 #include "Ids.h"
@@ -21,14 +17,14 @@ namespace overcooked {
     };
 
     // 食材种类
-    enum class IngredientKind 
+    enum class IngredientKind
     {
         None,           // 无食材
         Bun,            // 面包胚
         Lettuce,        // 生菜
         Tomato,         // 番茄
         Patty,          // 肉饼
-        Cheese          // 芝士（新增：取出来就能装盘，不需要加工）
+        Cheese          // 芝士，可直接装盘
     };
 
     // 切配状态
@@ -42,7 +38,7 @@ namespace overcooked {
     enum class HeatState
     {
         Unheated,       // 未加热
-        Cooked,         // 已煎熟
+        Cooked,         // 已煎熟或烤香
         Burnt           // 已烧焦
     };
 
@@ -54,7 +50,7 @@ namespace overcooked {
         // 物品类别
         ItemKind kind = ItemKind::Ingredient;
 
-        // 食材种类，餐盘对应None
+        // 食材种类，餐盘对应 None
         IngredientKind ingredient = IngredientKind::None;
 
         // 食材切配状态
@@ -72,7 +68,7 @@ namespace overcooked {
     };
 
     // 成菜判定结果
-    struct DishInfo 
+    struct DishInfo
     {
         RecipeId recipeId = kNoRecipe;    // 对应菜谱编号
 

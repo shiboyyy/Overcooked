@@ -1,9 +1,5 @@
 ﻿/**
- * 文件名称：StationManager.cpp
- * 文件功能：实现工位管理类的具体功能。
- * 根据地图配置初始化工位，管理工位运行状态，
- * 实现食材供应、物品转移、加工计时、装盘、丢弃及出餐检查，
- * 为玩家交互和游戏对局提供工位操作支持。
+ * StationManager.cpp · 管理工位占用、供应、加工、装盘和出餐检查。
  */
 
 #include "StationManager.h"
@@ -24,11 +20,9 @@ namespace overcooked
     bool StationManager::Initialize(const MapDefinition& map)
     {
         // 临时保存新地图的工位
-        std::unordered_map<StationId, StationState>
-            newStations;
+        std::unordered_map<StationId, StationState> newStations;
 
-        for (const StationPlacement& placement :
-            map.stations)
+        for (const StationPlacement& placement : map.stations)
         {
             // 检查工位编号是否合法
             if (placement.id == kNoStation)
@@ -138,7 +132,7 @@ namespace overcooked
             return result;
         }
 
-        // 检查食材类型是否合法（新增芝士）
+        // 检查食材类型是否合法
         if (ingredient != IngredientKind::Bun &&
             ingredient != IngredientKind::Lettuce &&
             ingredient != IngredientKind::Tomato &&
@@ -253,10 +247,7 @@ namespace overcooked
             return result;
         }
 
-        // 装盘台就是一个不限量的盘子堆：台面上放着餐盘时，空手照样能再领一个
-        // 新盘子（原来这里会以"工位被占用"拒绝，导致没有空位放盘子时拿不到盘子）。
-
-        // 创建空餐盘
+        // 发新盘不改变台面占用，取回原盘需调用 TakeItem。
         ItemId newItem = itemManager.CreatePlate();
 
         // 检查餐盘是否创建成功
@@ -700,7 +691,6 @@ namespace overcooked
 
         return progress;
     }
-
 
     // 更新所有工位的加工状态
     void StationManager::Update(float deltaTime, ItemManager& itemManager)

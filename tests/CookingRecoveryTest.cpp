@@ -1,4 +1,4 @@
-﻿// 5.10.4 第二批：验证出餐失败、切配中断和烧焦恢复。独立测试程序。
+﻿// 用订单替身验证交付失败后的重试、切配中断和烧焦恢复。
 #include "OvercookedInterfaces.h"
 #include "PlayerManager.h"
 #include "StationManager.h"
