@@ -1,59 +1,90 @@
-# Overcooked · B 模块：食材与烹饪
+# B 模块：食材与烹饪
 
-程序设计范式课程项目「限时餐厅」 · 负责人：石帛雨
+B 模块负责游戏中的食材、餐盘、菜谱和工位管理，主要由 `ItemManager`、`StationManager` 和 `Recipe` 实现。
 
+核心实现位于 `Classes/`，公共接口位于 `Interface/`。
 
-## 模块功能
+## 1. 模块职责与接口约定
 
-| 组件 | 职责 |
+| 管理内容 | 负责模块 | 主要职责 |
+|---|---|---|
+| 玩家位置、目标及手持物品 | A：PlayerManager | 管理玩家状态，提供手持物品读写接口 |
+| 食材和餐盘 | B：ItemManager | 创建、查询、修改和删除物品 |
+| 工位和加工状态 | B：StationManager | 管理工位占用、食材供应和加工过程 |
+| 菜谱和菜品判定 | B：Recipe | 提供菜谱查询及出餐检查 |
+| 订单和游戏状态 | C：对局层 | 管理订单、分数、时钟及游戏快照 |
+
+各模块通过 `ItemId`、`StationId` 和 `RecipeId` 等标识进行交互。它们均为整数别名，空标识分别为 `kNoItem`、`kNoStation` 和 `kNoRecipe`。
+
+物品同一时刻只能归属于玩家手持、工位或餐盘中的一个位置。跨模块交互时，应先检查操作条件，再执行物品转移，并在成功后更新对应状态，避免出现重复持有或归属不一致。
+
+`ActionResult` 用于表示操作结果。调用方应先检查 `success`，失败时再根据 `playerReason` 和 `actionReason` 判断拒绝原因。
+
+## 2. 食材、餐盘与工位管理
+
+### 2.1 食材和餐盘
+
+`ItemManager` 负责物品的创建、查询和管理，通过 `ItemId` 定位具体物品。
+
+餐盘使用 `PlateContents` 保存盘内食材引用。清理餐盘时，应注意区分：
+
+- `ClearPlate`：清空盘内食材，保留餐盘。
+- `ConsumeServedDish`：成功出餐后，消费整个餐盘及其内部食材。
+
+删除食材前，需要检查是否仍被餐盘引用，避免产生无效引用。
+
+### 2.2 工位管理
+
+`StationManager` 根据地图配置初始化工位和食材供应点，并负责管理工位状态及加工过程。
+
+主要工位包括：
+
+- 食材供应点：提供指定食材。
+- 切菜台：处理生菜和番茄。
+- 炉灶：加工肉饼。
+- 烤箱：加工面包胚。
+
+芝士可以直接装盘。不同工位根据食材类型和加工状态判断是否允许操作。
+
+手持餐盘时，可以通过 `PlateFromStation` 将符合条件的食材装入餐盘，也可以通过 `PlateFromCrate` 从供应点直接取料。
+
+操作失败时，应保留原有手持物品和工位状态。
+
+具体加工时间及七种菜品配方见[项目功能说明](../项目功能说明.md)。
+
+## 3. 出餐与餐盘消费
+
+`Recipe.h` 提供 `CheckServingDish` 和 `ConsumeServedDish` 等接口，用于检查菜品是否符合出餐要求，以及在成功出餐后消费餐盘。
+
+出餐流程如下：
+
+1. 场景检查玩家、出餐口和交互距离。
+2. 使用 `CheckServingDish` 检查餐盘及菜品是否符合要求。
+3. 由 C 模块完成订单匹配。
+4. 订单确认成功后，调用 `ConsumeServedDish` 消费餐盘。
+5. 更新玩家手持物品编号为空。
+
+`ConsumeServedDish` 接收可写的 `ItemId` 局部变量引用。只有成功消费时，才将其置为 `kNoItem`。
+
+空手、非餐盘、空盘、未完成菜品以及重复消费等情况均应返回失败，且不能错误修改传入的手持编号。
+
+出餐完成后，旧餐盘及其食材应从游戏状态中移除，玩家需要重新获取餐盘才能继续出餐。
+
+## 4. 食材显示与界面接入
+
+食材显示信息由 `FoodPresentation` 提供，包括名称、图标路径和加工状态描述。
+
+图片资源位于 `Resources/food/`，返回的图片路径相对于 `Resources/`。
+
+主要显示接口：
+
+| 显示位置 | 使用接口 |
 |---|---|
-| [ItemManager](Interface/ItemManager.h) | 管理食材、餐盘、物品编号和盘内引用 |
-| [StationManager](Interface/StationManager.h) | 处理取料、放置、切配、煎烤、烧焦、装盘及出餐检查 |
-| [Recipe](Interface/Recipe.h) | 定义七种汉堡配方，校验配料和加工状态，消费已交付的整盘菜 |
-| [FoodPresentation](Interface/FoodPresentation.h) | 为食材和菜品提供中文名称、图标及带分值的订单标题 |
+| 食材供应点 | `GetFoodVisual` |
+| 手持食材 | `GetFoodVisual` |
+| 餐盘及盘内食材 | `GetFoodVisual` |
+| 订单标题 | `FormatBurgerOrder` |
+| 订单图标 | `GetBurgerIcon` |
+| 订单配料 | `GetFoodVisual` |
 
-`ClearPlate` 清除盘内食材并保留餐盘。订单匹配成功时调用 `ConsumeServedDish`，删除餐盘和食材，将手持编号置为 `kNoItem`。具体调用顺序见 [B 模块说明](docs/modules/B-食材与烹饪.md)。
-
-## 快速验证烹饪逻辑
-
-安装 Visual Studio 2022 的“使用 C++ 的桌面开发”工作负载，包含 MSVC v143、x86 编译工具和 Windows SDK。打开 **x86 Native Tools Command Prompt for VS 2022**，使用 Git 获取本分支。
-
-```bat
-git clone --branch feature/cooking --single-branch https://github.com/shiboyyy/Overcooked.git Overcooked-cooking
-cd Overcooked-cooking
-```
-
-已有本分支工作区时，直接进入项目根目录。以下命令在临时目录编译单人基础汉堡流程测试，使用 C++17 和 [引擎替身](tests/stub/cocos2d.h)，无需安装 Cocos2d-x。
-
-```bat
-set "W=%TEMP%\Cooking-%RANDOM%-%RANDOM%"
-mkdir "%W%"
-cl /nologo /std:c++17 /EHsc /utf-8 /Itests\stub /IInterface /Fo"%W%\\" /Fe"%W%\SinglePlayerCooking.exe" tests\SinglePlayerCookingTest.cpp Classes\PlayerManager.cpp Classes\MapDefinition.cpp Classes\ItemManager.cpp Classes\Recipe.cpp Classes\StationManager.cpp Classes\FoodPresentation.cpp
-"%W%\SinglePlayerCooking.exe"
-```
-
-成功时输出 `PASS`，其中 `clears=1` 表示消费一次，`hand=0` 表示交付后空手。分数来自测试用的单笔订单替身。
-
-[测试说明](tests/README.md)提供全部六套 B 模块测试的执行命令。请在项目根目录运行，确保出餐测试能读取 [Resources/food](Resources/food/) 中的图片，并保留断言。
-
-## 可选：构建 Windows 调试场景
-
-使用 Visual Studio 2022、CMake 3.21 或以上、Python 3 和 Cocos2d-x 4.0 完整包。唯一维护的游戏目标为 Win32。将引擎放在项目根目录的 `cocos2d/` 下，确认包含 `CMakeLists.txt`、`cocos/`、`cmake/` 以及带 Win32 预编译库的 `external/`。
-
-在项目根目录依次执行以下命令。
-
-```bat
-cmake -S . -B win32-build -G "Visual Studio 17 2022" -A Win32
-cmake --build win32-build --config Debug --target Overcooked --parallel 4
-win32-build\bin\Overcooked\Debug\Overcooked.exe
-```
-
-运行时保留程序同目录的 DLL 和 `Resources`。本地引擎及构建目录不提交到 Git。
-
-## 目录与依赖
-
-- [Interface](Interface/) 和 [Classes](Classes/) 分别存放公共声明和实现。B 模块使用 A 提供的地图与玩家接口，出餐流程依赖 C 的订单约定。
-- [proj.win32](proj.win32/) 包含 Windows 入口和程序图标。[HelloWorldScene](Classes/HelloWorldScene.cpp) 创建厨房场景，并在初始化失败时提供备用画面。
-- [Resources](Resources/) 存放运行资源。[tests](tests/) 包含逻辑测试和模拟依赖。
-
-玩法参考 [Cooked Over](https://redfeng.itch.io/cooked-over)。引擎使用 [Cocos2d-x 4.0](https://github.com/cocos2d/cocos2d-x/releases/tag/cocos2d-x-4.0)。部分食物图标基于 [Twemoji](https://github.com/jdecked/twemoji) 合成或调整，原图版权归 Twitter, Inc. 和其他贡献者所有，采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可。
+界面根据食材类型、切割状态和加热状态获取对应的文字及图标。订单标题根据菜谱和订单分值生成，同时保留订单倒计时及未知菜谱的回退显示。
