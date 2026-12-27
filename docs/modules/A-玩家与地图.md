@@ -21,7 +21,7 @@
 - 动态工位（小餐车）的时间推算、碰撞与画面
 - 连续出餐奖励（连击，加在 C 的 `GameSession` 里）
 - 图标与界面美化（配合 C 的 `GameUi.cpp`）
-- 新增两套测试、`tools/` 脚本、`docs/archive/Enhancement.md`
+- 新增两套测试、`tools/` 脚本
 
 ## 2. 文件清单
 
@@ -67,7 +67,7 @@
 | 文件 | 干什么 |
 |---|---|
 | `run_tests.sh` | 一键用 g++ 编译并运行 13 套测试 |
-| `make_food_icons.py` | 用 Twemoji 原图合成 6 张新食物图（改图方法也写在 `docs/archive/Enhancement.md` 8.3） |
+| `make_food_icons.py` | 用 Twemoji 原图合成 6 张新食物图 |
 | `lan_smoke_test.ps1` | 开两个窗口自动点菜单 + 按键，验证联机，截图存 `%TEMP%\overcooked_lan_smoke` |
 
 ## 3. 已实现的行为
