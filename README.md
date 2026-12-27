@@ -1,6 +1,6 @@
 # Overcooked · 胡闹厨房
 
-[GitHub 仓库（develop）](https://github.com/shiboyyy/Overcooked/tree/develop) · 程序设计范式课程项目「限时餐厅」
+程序设计范式课程项目「限时餐厅」 · [GitHub 仓库](https://github.com/shiboyyy/Overcooked)
 
 在倒计时结束前，按订单取料、加工、装盘并交付汉堡，争取达到目标分。支持单人、同屏双人和双人局域网联机。游戏仅维护 **Windows Win32（32 位）** 版本。
 
@@ -30,12 +30,11 @@
 
 ## 获取项目和配置引擎
 
-在 Windows 命令提示符（CMD）中执行。仓库默认分支为 `main`，课程交付版本在 `develop`。
+课程正式交付分支为 `main`。在 Windows 命令提示符（CMD）中执行以下命令，克隆后即可在默认分支上构建。
 
 ```bat
 git clone https://github.com/shiboyyy/Overcooked.git
 cd Overcooked
-git switch develop
 cmake --version
 python --version
 ```
@@ -111,7 +110,7 @@ win32-build\bin\Overcooked\Debug\Overcooked.exe
 1. 空手在肉饼箱取料，放到炉灶上自动煎。第 5 秒煎熟，从放入算起第 10 秒烧焦。
 2. 空手到空的装盘台取新盘。台面已有餐盘时会取回原盘。
 3. 端盘在面包胚箱交互，再到炉灶把熟肉饼装进盘里。也可以先把盘放到装盘台或普通台面，再逐件加入食材。
-4. 有有效的基础汉堡订单时，端盘到出餐口交付。成功后计分并收走整盘，玩家空手。错单或超时不消耗菜品。
+4. 基础汉堡订单仍在有效期内时，端盘到出餐口交付。成功后计分并收走整盘，玩家空手。错单或超时不消耗菜品。
 
 其他配方中，生菜和番茄放到砧板后自动切 3 秒，芝士可以直接装盘。烤面包用烤箱，4 秒烤好，9 秒烤焦。加工中不能取走，烧焦后可拿到垃圾桶丢弃。
 
@@ -135,7 +134,7 @@ win32-build\bin\Overcooked\Debug\Overcooked.exe
 
 [环境配置指南](docs/环境配置指南.md) · [项目功能说明](docs/项目功能说明.md) · [模块接口说明](docs/模块接口说明.md) · [开发与版本管理规范](docs/开发与版本管理规范.md)
 
-部分旧说明使用其他构建目录。复现本版本请以本页的 `win32-build` 命令为准。
+课程验收统一使用本页的 Win32 Debug 构建步骤，构建目录为 `win32-build`。
 
 | 成员 | 分工与详细说明 |
 |---|---|
