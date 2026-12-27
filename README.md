@@ -148,4 +148,4 @@ win32-build\bin\Overcooked\Debug\Overcooked.exe
 
 - 玩法参考 [Cooked Over](https://redfeng.itch.io/cooked-over)。[Twemoji](https://github.com/jdecked/twemoji) 图形版权归 Twitter, Inc. 和其他贡献者所有，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 使用。项目直接使用其图标，并通过 `tools/make_food_icons.py` 合成或处理了 6 张食物图片。
 - 其余 13 张食物图由 B 成员提供。界面贴图由项目组使用 `tools/make_ui_assets.py` 生成。
-- Claude 辅助了联机、玩法扩展、界面与规则调整、测试和文档工作。Codex 辅助了 B 模块排版、构建配置清理、测试核对和文档整理。AI 对话记录按课程要求单独提交。
+- Claude 辅助了联机、玩法扩展、界面与规则调整、测试和文档工作。Codex 辅助了构建配置清理、测试核对和文档整理。
