@@ -4,6 +4,7 @@
 
 #include "OrderTypes.h"
 #include <functional>
+#include <memory>
 #include <vector>
 
 namespace overcooked {
@@ -25,12 +26,24 @@ public:
     // 按生成顺序返回，引用在下次更新前有效。
     virtual const std::vector<OrderInfo>& orders() const = 0;
 
-    // 先拒绝烧焦或未成菜，再匹配最早的同菜有效单。没有有效单时区分超时和错单。
-    // C 把“清空这一只盘”的操作作为 consumePlate 传入。匹配后才同步调用一次。
-    // B 清盘成功返回 true；失败返回 false 且保留原盘。回调缺失或失败时订单和分数不变。
-    // 回调在对局线程完成，期间不得再次进入订单系统。清盘成功后完成订单，由对局加分。
+    // 本关的订单是不是已经全部结束（没有进行中的，也没有还没到点的）。
+    // 全部结束对局就没东西可做了，GameSession 会直接提前结算，不再空等倒计时。
+    virtual bool allOrdersFinished() const { return false; }
+
+    // 先拒绝烧焦或未成菜，再匹配菜谱与打包要求均符合的最早有效单。
+    // C 传入消费餐盘及食材的回调。匹配后同步调用一次，成功才完成订单。
+    // 失败时保留原盘、订单和分数。回调期间忽略重置和计时，拒绝再次交付。
     virtual CommandOutcome tryDeliver(const DishInfo& dish,
                                       const std::function<bool()>& consumePlate) = 0;
+
+    virtual CommandOutcome tryDeliver(const DishInfo& dish,
+                                      const std::function<bool()>& consumePlate,
+                                      bool packaged) {
+        if (packaged) return CommandOutcome::denied(ActionDenialReason::kWrongOrder);
+        return tryDeliver(dish, consumePlate);
+    }
 };
+
+std::unique_ptr<OrderSystem> CreateOrderSystem();
 
 }  // namespace overcooked

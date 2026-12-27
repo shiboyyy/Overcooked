@@ -1,4 +1,4 @@
-// 声明 GameUi 和 RecipeLookup，用于菜单、订单栏、暂停和结算界面。
+// 声明 GameUi、菜谱查询回调和场景创建函数，供菜单、关卡编辑器与对局界面使用。
 
 #pragma once
 
@@ -8,9 +8,14 @@
 
 namespace cocos2d {
 class Node;
+class Scene;
 }
 
 namespace overcooked {
+
+enum class IngredientKind;
+constexpr float kSidebarWidth = 238.0f;  // 场景和订单栏共用同一宽度。
+const char* IngredientName(IngredientKind ingredient);
 
 class GameSession;
 struct GameSnapshot;
@@ -46,5 +51,12 @@ public:
     // 场景销毁前解除监听，可重复调用。
     virtual void detachHud() = 0;
 };
+
+cocos2d::Scene* CreateMainMenuScene();
+
+// 将关卡草稿交给编辑器，试玩与返回由菜单控制器处理。
+cocos2d::Scene* CreateLevelEditorScene(const LevelConfig& initial,
+                                      std::function<bool(const LevelConfig&)> play,
+                                      std::function<void()> goBack);
 
 }  // namespace overcooked

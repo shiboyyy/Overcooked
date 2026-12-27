@@ -1,4 +1,4 @@
-/****************************************************************************
+﻿/****************************************************************************
  Copyright (c) 2017-2018 Xiamen Yaji Software Co., Ltd.
  
  http://www.cocos2d-x.org
@@ -23,7 +23,7 @@
  ****************************************************************************/
 
 #include "AppDelegate.h"
-#include "HelloWorldScene.h"
+#include "GameUi.h"
 
 // #define USE_AUDIO_ENGINE 1
 
@@ -34,14 +34,11 @@ using namespace cocos2d::experimental;
 
 USING_NS_CC;
 
-static cocos2d::Size designResolutionSize = cocos2d::Size(480, 320);
-static cocos2d::Size smallResolutionSize = cocos2d::Size(480, 320);
-static cocos2d::Size mediumResolutionSize = cocos2d::Size(1024, 768);
-static cocos2d::Size largeResolutionSize = cocos2d::Size(2048, 1536);
+static const cocos2d::Size designResolutionSize(960, 640);
+static const cocos2d::Size mediumResolutionSize(1024, 768);
+static const cocos2d::Size largeResolutionSize(2048, 1536);
 
-AppDelegate::AppDelegate()
-{
-}
+AppDelegate::AppDelegate() = default;
 
 AppDelegate::~AppDelegate() 
 {
@@ -73,51 +70,50 @@ bool AppDelegate::applicationDidFinishLaunching() {
     auto glview = director->getOpenGLView();
     if(!glview) {
 #if (CC_TARGET_PLATFORM == CC_PLATFORM_WIN32) || (CC_TARGET_PLATFORM == CC_PLATFORM_MAC) || (CC_TARGET_PLATFORM == CC_PLATFORM_LINUX)
-        glview = GLViewImpl::createWithRect("Overcooked", cocos2d::Rect(0, 0, designResolutionSize.width, designResolutionSize.height));
+        // 窗口允许拉伸和最大化，画面仍按设计分辨率等比缩放。
+        glview = GLViewImpl::createWithRect("胡闹厨房",
+            cocos2d::Rect(0, 0, designResolutionSize.width, designResolutionSize.height),
+            1.0f, true);
 #else
-        glview = GLViewImpl::create("Overcooked");
+        glview = GLViewImpl::create("胡闹厨房");
 #endif
+        if (!glview) {
+            return false;
+        }
         director->setOpenGLView(glview);
     }
 
-    // turn on display FPS
-    director->setDisplayStats(true);
+    director->setDisplayStats(false);
 
     // set FPS. the default value is 1.0/60 if you don't call this
     director->setAnimationInterval(1.0f / 60);
 
     // Set the design resolution
-    glview->setDesignResolutionSize(designResolutionSize.width, designResolutionSize.height, ResolutionPolicy::NO_BORDER);
-    auto frameSize = glview->getFrameSize();
-    // if the frame's height is larger than the height of medium size.
-    if (frameSize.height > mediumResolutionSize.height)
-    {        
-        director->setContentScaleFactor(MIN(largeResolutionSize.height/designResolutionSize.height, largeResolutionSize.width/designResolutionSize.width));
-    }
-    // if the frame's height is larger than the height of small size.
-    else if (frameSize.height > smallResolutionSize.height)
-    {        
-        director->setContentScaleFactor(MIN(mediumResolutionSize.height/designResolutionSize.height, mediumResolutionSize.width/designResolutionSize.width));
-    }
-    // if the frame's height is smaller than the height of medium size.
-    else
-    {        
-        director->setContentScaleFactor(MIN(smallResolutionSize.height/designResolutionSize.height, smallResolutionSize.width/designResolutionSize.width));
-    }
+    glview->setDesignResolutionSize(designResolutionSize.width, designResolutionSize.height, ResolutionPolicy::SHOW_ALL);
+    // 固定 960x640 的设计分辨率，由 SHOW_ALL 按窗口大小等比缩放并居中。
+    // 不再按窗口高度改 contentScaleFactor：窗口最大化后那样会让画面整体放大、
+    // 超出窗口而被裁掉（标题跑到屏幕外面）。
+    director->setContentScaleFactor(1.0f);
 
     register_all_packages();
 
-    // create a scene. it's an autorelease object
-    auto scene = HelloWorld::createScene();
-
-    // run
+    auto* scene = overcooked::CreateMainMenuScene();
+    if (!scene) {
+        return false;
+    }
     director->runWithScene(scene);
+#if CC_TARGET_PLATFORM == CC_PLATFORM_WIN32
+    // Windows 启动时直接用最大的窗口，仍可通过平台标题栏还原到可拖拽大小。
+    glfwMaximizeWindow(static_cast<GLViewImpl*>(glview)->getWindow());
+#endif
 
     return true;
 }
 
 // This function will be called when the app is inactive. Note, when receiving a phone call it is invoked.
 void AppDelegate::applicationDidEnterBackground() {
+    // 先让场景暂停对局和清空按键，再停画面。回到前台后由玩家决定何时继续。
+    Director::getInstance()->getEventDispatcher()->dispatchCustomEvent("overcooked.background");
     Director::getInstance()->stopAnimation();
 
 #if USE_AUDIO_ENGINE

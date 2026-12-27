@@ -1,4 +1,5 @@
-#include <cstdio>
+﻿#include <cstdio>
+#include <set>
 #include <vector>
 #include "PlayerManager.h"
 
@@ -32,7 +33,7 @@ int main() {
     Check(st != nullptr, "拿到玩家 1 的状态");
     std::printf("     出生格 = (%d,%d)，位置 = (%.1f, %.1f)\n",
                 st->cell.col, st->cell.row, st->position.x, st->position.y);
-    Check(st->cell.col == 3 && st->cell.row == 4, "出生在 (3,4)");
+    Check(st->cell.col == 3 && st->cell.row == 6, "出生在 (3,6)");
     Check(st->heldItem == kNoItem, "开局空手");
 
     // ---- 移动 ----
@@ -72,10 +73,10 @@ int main() {
     std::printf("     上移后格 = (%d,%d)，目标 = %d，inRange = %d\n",
                 st->cell.col, st->cell.row,
                 static_cast<int>(st->target.station), st->target.inRange ? 1 : 0);
-    Check(pm.IsInRange(1, 1), "走到 (3,3) 后够得到工位 1");
-    Check(st->target.station == 1, "目标自动指向工位 1");
-    Check(pm.CanInteractWith(1, 1) == PlayerDenialReason::kNone, "CanInteractWith 返回可以操作");
-    Check(pm.CanInteractWith(1, 4) == PlayerDenialReason::kOutOfRange, "远处的工位 4 返回太远");
+    Check(pm.IsInRange(1, 5), "走到 (3,5) 后够得到砧板（工位 5）");
+    Check(st->target.station == 5, "目标自动指向砧板（工位 5）");
+    Check(pm.CanInteractWith(1, 5) == PlayerDenialReason::kNone, "CanInteractWith 返回可以操作");
+    Check(pm.CanInteractWith(1, 8) == PlayerDenialReason::kOutOfRange, "远处的出餐口（工位 8）返回太远");
     Check(pm.CanInteractWith(1, 999) == PlayerDenialReason::kNoTarget, "不存在的工位返回没有目标");
 
     // ---- 手持槽：一次只能一件 ----
@@ -109,6 +110,54 @@ int main() {
     PlayerManager empty;
     Check(empty.GetState(1) == nullptr, "没初始化时查玩家返回空指针");
     Check(empty.SetHeldItem(1, 5) == false, "没初始化时设置手持被拒绝");
+
+    // ---- 取料点的食材配置（B 提出的需求）----
+    std::printf("\n-- 取料点食材配置 --\n");
+    for (MapId mid = 1; mid <= 2; ++mid) {
+        const MapDefinition* m = GetMapDefinition(mid);
+        std::vector<const StationPlacement*> crates = m->FindCrates();
+        std::printf("     地图 %d 有 %d 个取料点\n", mid, static_cast<int>(crates.size()));
+        Check(crates.size() == 4, "每张图有 4 个取料点");
+        Check(m->AllCratesConfigured(), "所有取料点都配了食材");
+
+        std::set<int> kinds;
+        for (std::size_t i = 0; i < crates.size(); ++i) {
+            kinds.insert(static_cast<int>(crates[i]->providesIngredient));
+            std::printf("       工位%d 格(%2d,%d) 食材=%d\n", crates[i]->id,
+                        crates[i]->cell.col, crates[i]->cell.row,
+                        static_cast<int>(crates[i]->providesIngredient));
+        }
+        Check(kinds.size() == 4, "四种食材各不相同");
+        Check(kinds.count(static_cast<int>(IngredientKind::None)) == 0,
+              "没有取料点漏配食材");
+
+        for (std::size_t i = 0; i < crates.size(); ++i) {
+            Check(crates[i]->kind == StationKind::kCrate, "取料点类型统一是 kCrate");
+            Check(crates[i]->IsCrate(), "IsCrate() 判断正确");
+            Check(crates[i]->ProvidesIngredient(), "ProvidesIngredient() 判断正确");
+        }
+    }
+
+    // 非取料工位不该有食材配置
+    const MapDefinition* m1 = GetMapDefinition(1);
+    for (std::size_t i = 0; i < m1->stations.size(); ++i) {
+        const StationPlacement& st2 = m1->stations[i];
+        if (st2.kind != StationKind::kCrate) {
+            Check(st2.providesIngredient == IngredientKind::None, "非取料工位没有食材配置");
+            Check(!st2.IsCrate(), "非取料点 IsCrate() 为假");
+        }
+    }
+
+    // 取料点旁边必须有能站的格子，否则玩家拿不到东西
+    const std::vector<const StationPlacement*> crates1 = m1->FindCrates();
+    for (std::size_t i = 0; i < crates1.size(); ++i) {
+        const GridPos c = crates1[i]->cell;
+        const bool reachable = m1->IsWalkable(c.col, c.row + 1) ||
+                               m1->IsWalkable(c.col, c.row - 1) ||
+                               m1->IsWalkable(c.col - 1, c.row) ||
+                               m1->IsWalkable(c.col + 1, c.row);
+        Check(reachable, "取料点旁边有能站的格子");
+    }
 
     std::printf("\n===== 失败数: %d =====\n", failures);
     return failures == 0 ? 0 : 1;
