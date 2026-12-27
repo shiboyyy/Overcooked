@@ -1,67 +1,93 @@
-# B 模块 · 食材与烹饪
+# B 模块：食材与烹饪
 
-食材和餐盘由 ItemManager 管理，工位由 StationManager 管理。实现位于 Classes，公共声明位于 Interface。
+B 模块负责游戏中的食材、餐盘、菜谱和工位管理，主要由 `ItemManager`、`StationManager` 和 `Recipe` 实现。
 
-## 1. 调用边界
+核心实现位于 `Classes/`，公共接口位于 `Interface/`。
 
+## 1. 模块职责与接口约定
 
-
-|数据|唯一写入方|调用方式|
+| 管理内容 | 负责模块 | 主要职责 |
 |---|---|---|
-|玩家位置、目标、手持|A 的 PlayerManager|先检查玩家、距离和交互资格。用 GetHeldItem 取局部副本，B 成功后仅在值变化时调用 SetHeldItem 并检查返回值。|
-|物品、盘内引用|B 的 ItemManager|同一局共享一个实例。通过 ID 查询，只读指针不能用于修改。|
-|工位占用、供应配置、加工计时|B 的 StationManager|使用同一张地图的 StationId。每帧统一更新一次。|
-|菜谱定义和菜品判定|B 的 Recipe.h 自由函数|排单时查询 GetRecipe，交付前调用 CheckServingDish。|
-|订单、分数、时钟、快照|C 的对局层（接口约定）|B 只检查菜品，C 决定是否接受并请求清盘。|
+| 玩家位置、目标及手持物品 | A：PlayerManager | 管理玩家状态，提供手持物品读写接口 |
+| 食材和餐盘 | B：ItemManager | 创建、查询、修改和删除物品 |
+| 工位和加工状态 | B：StationManager | 管理工位占用、食材供应和加工过程 |
+| 菜谱和菜品判定 | B：Recipe | 提供菜谱查询及出餐检查 |
+| 订单和游戏状态 | C：对局层 | 管理订单、分数、时钟及游戏快照 |
 
-ItemId、StationId、RecipeId 是整数别名，不能靠编译器区分。kNoItem、kNoStation、kNoRecipe 均为 0。物品同一时刻只能在手中、工位上或盘中一处。调度者须串行完成一次交互，期间禁止重置。A 不允许用另一个非空 ID 覆盖手持。写回失败时停止后续交互并核查归属，B 没有自动回滚。
+各模块通过 `ItemId`、`StationId` 和 `RecipeId` 等标识进行交互。它们均为整数别名，空标识分别为 `kNoItem`、`kNoStation` 和 `kNoRecipe`。
 
-ActionResult 默认 success=false。先判断 success，再读取 playerReason（A 的 PlayerDenialReason）和 actionReason（ActionDenialReason），无拒绝为 kNone。
-## 2. 食材和工位
+物品同一时刻只能归属于玩家手持、工位或餐盘中的一个位置。跨模块交互时，应先检查操作条件，再执行物品转移，并在成功后更新对应状态，避免出现重复持有或归属不一致。
 
-ItemManager 根据 ItemId 查询物品。删除食材前要检查盘内引用。ClearPlate 清空食材并保留餐盘，成功交付整盘使用 ConsumeServedDish。
+`ActionResult` 用于表示操作结果。调用方应先检查 `success`，失败时再根据 `playerReason` 和 `actionReason` 判断拒绝原因。
 
-StationManager 初始化时从地图读取工位和供应食材。取料箱共用 kCrate，具体食材由 providesIngredient 区分。切菜台处理生菜和番茄，炉灶煎肉饼，烤箱烤面包胚。芝士可以直接装盘。
+## 2. 食材、餐盘与工位管理
 
-手持餐盘时，PlateFromStation 从工位装入合格食材，PlateFromCrate 从供应点直接取料装盘。检查失败时应保留原有手持和工位状态。加工时间与七种配方见[项目功能说明](../项目功能说明.md)。
+### 2.1 食材和餐盘
 
-- [物品接口](../../Interface/ItemManager.h)
-- [工位接口](../../Interface/StationManager.h)
-- [菜谱与交付](../../Interface/Recipe.h)
-- [显示接口](../../Interface/FoodPresentation.h)
+`ItemManager` 负责物品的创建、查询和管理，通过 `ItemId` 定位具体物品。
 
-## 3. 出餐成功后空手
+餐盘使用 `PlateContents` 保存盘内食材引用。清理餐盘时，应注意区分：
 
-Recipe.h 声明 bool ConsumeServedDish(ItemManager& manager, ItemId& heldItem)。参数必须是手持编号的可写局部副本。调用前由场景校验玩家、目标及距离，由 CheckServingDish 核验出餐口和菜品。仅在订单同步确认匹配后调用。再次核验成菜，删除盘内食材和餐盘，再把局部编号置为 kNoItem。空手、非餐盘、空盘、未完成菜品和重复消费返回 false，不改变传入编号。
+- `ClearPlate`：清空盘内食材，保留餐盘。
+- `ConsumeServedDish`：成功出餐后，消费整个餐盘及其内部食材。
 
-[Kitchen.cpp](../../Classes/Required/Kitchen.cpp) 在订单匹配回调中消费餐盘，再由玩家管理器写回手持编号。回调同步执行，不能再次清盘或重复计分。验证时连续交两单，确认旧盘和食材从快照消失，第二单需要重新取盘。
+删除食材前，需要检查是否仍被餐盘引用，避免产生无效引用。
 
-## 4. 文字和图标
+### 2.2 工位管理
 
-图片目录为 Resources/food，返回路径相对于 Resources。分值取自具体订单。界面接入时可按下表查询。
+`StationManager` 根据地图配置初始化工位和食材供应点，并负责管理工位状态及加工过程。
 
-|位置|调用|
+主要工位包括：
+
+- 食材供应点：提供指定食材。
+- 切菜台：处理生菜和番茄。
+- 炉灶：加工肉饼。
+- 烤箱：加工面包胚。
+
+芝士可以直接装盘。不同工位根据食材类型和加工状态判断是否允许操作。
+
+手持餐盘时，可以通过 `PlateFromStation` 将符合条件的食材装入餐盘，也可以通过 `PlateFromCrate` 从供应点直接取料。
+
+操作失败时，应保留原有手持物品和工位状态。
+
+具体加工时间及七种菜品配方见[项目功能说明](../项目功能说明.md)。
+
+## 3. 出餐与餐盘消费
+
+`Recipe.h` 提供 `CheckServingDish` 和 `ConsumeServedDish` 等接口，用于检查菜品是否符合出餐要求，以及在成功出餐后消费餐盘。
+
+出餐流程如下：
+
+1. 场景检查玩家、出餐口和交互距离。
+2. 使用 `CheckServingDish` 检查餐盘及菜品是否符合要求。
+3. 由 C 模块完成订单匹配。
+4. 订单确认成功后，调用 `ConsumeServedDish` 消费餐盘。
+5. 更新玩家手持物品编号为空。
+
+`ConsumeServedDish` 接收可写的 `ItemId` 局部变量引用。只有成功消费时，才将其置为 `kNoItem`。
+
+空手、非餐盘、空盘、未完成菜品以及重复消费等情况均应返回失败，且不能错误修改传入的手持编号。
+
+出餐完成后，旧餐盘及其食材应从游戏状态中移除，玩家需要重新获取餐盘才能继续出餐。
+
+## 4. 食材显示与界面接入
+
+食材显示信息由 `FoodPresentation` 提供，包括名称、图标路径和加工状态描述。
+
+图片资源位于 `Resources/food/`，返回的图片路径相对于 `Resources/`。
+
+主要显示接口：
+
+| 显示位置 | 使用接口 |
 |---|---|
-|KitchenScene 食材箱|GetFoodVisual(station.providesIngredient).iconPath|
-|GameUi::ItemText 盘内循环|用 GetFoodVisual(*ingredient).label 显示加工状态|
-|单个手持食材|GetFoodVisual(*item).label 和 .iconPath|
-|盘子|GetFoodVisual(*item) 返回餐盘名称 与盘图。空盘和盘中内容由 PlateContents 判定|
-|订单标题|recipe 非空时用 FormatBurgerOrder(*recipe, order.points)，保留倒计时和未知菜谱回退|
-|菜谱图|GetBurgerIcon(order.recipeId)|
-|订单配料|GetFoodVisual(part.ingredient, part.cutState, part.heatState)|
+| 食材供应点 | `GetFoodVisual` |
+| 手持食材 | `GetFoodVisual` |
+| 餐盘及盘内食材 | `GetFoodVisual` |
+| 订单标题 | `FormatBurgerOrder` |
+| 订单图标 | `GetBurgerIcon` |
+| 订单配料 | `GetFoodVisual` |
 
+界面根据食材类型、切割状态和加热状态获取对应的文字及图标。订单标题根据菜谱和订单分值生成，同时保留订单倒计时及未知菜谱的回退显示。
 
-## 5. 验证
+具体测试编译方法和执行要求见 [测试说明](../../tests/README.md)。 
 
-在仓库根目录的 VS 2022 x64 开发者命令提示符中执行以下独立测试。
-
-~~~cmd
-set "R=%CD%"
-set "W=%TEMP%\FoodDelivery-%RANDOM%-%RANDOM%"
-mkdir "%W%" && pushd "%W%"
-cl /nologo /EHsc /std:c++17 /utf-8 /I"%R%\Interface" /I"%R%\tests\stub" "%R%\tests\FoodDeliveryTest.cpp" "%R%\Classes\FoodPresentation.cpp" "%R%\Classes\ItemManager.cpp" "%R%\Classes\Recipe.cpp" /FeFoodDeliveryTest.exe
-popd
-if exist "%W%\FoodDeliveryTest.exe" "%W%\FoodDeliveryTest.exe"
-~~~
-
-此命令不启用 WITH_ORDER_SYSTEM。正式订单交付还需运行[对局和厨房流程测试](../../tests/README.md)。
