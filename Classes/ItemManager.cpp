@@ -32,7 +32,7 @@ namespace overcooked
     // 创建食材
     ItemId ItemManager::CreateIngredient(IngredientKind ingredient)
     {
-        // 检查食材类型是否合法（新增芝士）
+        // 检查食材类型是否合法
         if (ingredient != IngredientKind::Bun &&
             ingredient != IngredientKind::Lettuce &&
             ingredient != IngredientKind::Tomato &&
