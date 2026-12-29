@@ -46,7 +46,6 @@ namespace overcooked {
     constexpr RecipeId kLettuceBurger = 2;
     constexpr RecipeId kTomatoBurger = 3;
     constexpr RecipeId kDeluxeBurger = 4;
-    // 新增：用到芝士（直接装盘）和烤箱（面包胚烤香）的菜谱
     constexpr RecipeId kCheeseBurger = 5;
     constexpr RecipeId kToastedBurger = 6;
     constexpr RecipeId kToastedDeluxe = 7;
